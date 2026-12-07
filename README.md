@@ -52,52 +52,18 @@
 
 ## Структура репозитория
 
-ProductionEnterprise/
+```
+.
 ├── CMakeLists.txt
 ├── README.md
-├── .gitignore
-├── .clang-format
-├── data/
-│   └── sample_data.json
-├── docs/
-│   ├── spec.md
-│   ├── architecture.md
-│   ├── rules.md
-│   └── diagrams/
 ├── src/
-│   ├── core/
-│   │   ├── CMakeLists.txt
-│   │   ├── include/core/
-│   │   │   ├── Exceptions.h
-│   │   │   ├── Types.h
-│   │   │   ├── Material.h
-│   │   │   ├── Product.h
-│   │   │   ├── Operation.h
-│   │   │   ├── Equipment.h
-│   │   │   ├── Employee.h
-│   │   │   ├── Order.h
-│   │   │   ├── Warehouse.h
-│   │   │   ├── Planner.h
-│   │   │   ├── QualityControl.h
-│   │   │   ├── EventLog.h
-│   │   │   └── Enterprise.h
-│   │   └── src/  (по одному .cpp на каждый .h выше, кроме Types.h)
-│   ├── storage/
-│   │   ├── CMakeLists.txt
-│   │   ├── IRepository.h
-│   │   ├── JsonRepository.h
-│   │   └── JsonRepository.cpp
-│   └── app/
-│       ├── CMakeLists.txt
-│       ├── main.cpp
-│       └── ConsoleUi.h / ConsoleUi.cpp  (или GUI)
-└── tests/
-    ├── CMakeLists.txt
-    ├── test_order.cpp
-    ├── test_warehouse.cpp
-    ├── test_planner.cpp
-    ├── test_quality.cpp
-    └── test_repository.cpp
+│   ├── core/          # доменная модель и бизнес-логика
+│   ├── storage/       # хранилище данных
+│   └── app/           # точка входа и интерфейс
+├── tests/             # unit-тесты
+├── docs/              # документация, ТЗ, диаграммы
+└── data/              # примеры данных
+```
 
 ## Требования
 
