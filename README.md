@@ -39,11 +39,65 @@
 
 ## Архитектура
 
-Пока хз
+Проект разделён на слои, чтобы бизнес-логику можно было тестировать без GUI:
+
+| Слой | Назначение |
+|------|------------|
+| `core` (библиотека) | Доменная модель и бизнес-логика, не зависит от интерфейса |
+| `storage` | Хранение и загрузка данных |
+| `app` / `gui` | Пользовательский интерфейс |
+| `tests` | Unit-тесты |
+
+Диаграмма структуры: `docs/architecture.md` *(добавить)*
 
 ## Структура репозитория
 
-пока хз
+ProductionEnterprise/
+├── CMakeLists.txt
+├── README.md
+├── .gitignore
+├── .clang-format
+├── data/
+│   └── sample_data.json
+├── docs/
+│   ├── spec.md
+│   ├── architecture.md
+│   ├── rules.md
+│   └── diagrams/
+├── src/
+│   ├── core/
+│   │   ├── CMakeLists.txt
+│   │   ├── include/core/
+│   │   │   ├── Exceptions.h
+│   │   │   ├── Types.h
+│   │   │   ├── Material.h
+│   │   │   ├── Product.h
+│   │   │   ├── Operation.h
+│   │   │   ├── Equipment.h
+│   │   │   ├── Employee.h
+│   │   │   ├── Order.h
+│   │   │   ├── Warehouse.h
+│   │   │   ├── Planner.h
+│   │   │   ├── QualityControl.h
+│   │   │   ├── EventLog.h
+│   │   │   └── Enterprise.h
+│   │   └── src/  (по одному .cpp на каждый .h выше, кроме Types.h)
+│   ├── storage/
+│   │   ├── CMakeLists.txt
+│   │   ├── IRepository.h
+│   │   ├── JsonRepository.h
+│   │   └── JsonRepository.cpp
+│   └── app/
+│       ├── CMakeLists.txt
+│       ├── main.cpp
+│       └── ConsoleUi.h / ConsoleUi.cpp  (или GUI)
+└── tests/
+    ├── CMakeLists.txt
+    ├── test_order.cpp
+    ├── test_warehouse.cpp
+    ├── test_planner.cpp
+    ├── test_quality.cpp
+    └── test_repository.cpp
 
 ## Требования
 
