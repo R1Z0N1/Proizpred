@@ -6,4 +6,9 @@ namespace pe
     {
         return "Предприятие: данных пока нет";
     }
+
+    SimTime Enterprise::currentTime() const
+    {
+        return currentTime_;
+    }
 }

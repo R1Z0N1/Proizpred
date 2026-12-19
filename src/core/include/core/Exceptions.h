@@ -38,4 +38,10 @@ namespace pe
         public:
             using EnterpriseError::EnterpriseError;
     };
+
+    class InvalidArgumentError: EnterpriseError
+    {
+        public:
+            using EnterpriseError::EnterpriseError;
+    };
 }
