@@ -39,7 +39,7 @@ namespace pe
             using EnterpriseError::EnterpriseError;
     };
 
-    class InvalidArgumentError: EnterpriseError
+    class InvalidArgumentError: public EnterpriseError
     {
         public:
             using EnterpriseError::EnterpriseError;
