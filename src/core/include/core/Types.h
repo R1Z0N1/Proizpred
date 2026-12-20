@@ -31,19 +31,11 @@ namespace pe
     enum class EquipmentState{Idle,Busy,Broken};
     enum class EmployeeState{Free,Busy,Absent};
 
-    inline std::string_view toString(OrderStatus s)
-    {
-        switch(s)
-        {
-            case OrderStatus::New: return "New";
-            case OrderStatus::Planned: return "Planned";
-            case OrderStatus::InProduction: return "InProduction";
-            case OrderStatus::QualityCheck: return "QualityCheck";
-            case OrderStatus::InStock: return "InStock";
-            case OrderStatus::Shipped: return "Shipped";
-            case OrderStatus::Cancelled: return "Cancelled";
-        }
+    std::string_view toString(OrderStatus s);
 
-        return "Unknown";
-    }
+    std::string_view toString(Priority p);
+
+    std::string_view toString(EquipmentState s);
+
+    std::string_view toString(EmployeeState s);
 }

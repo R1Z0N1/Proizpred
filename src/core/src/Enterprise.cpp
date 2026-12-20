@@ -1,4 +1,5 @@
 #include "core/Enterprise.h"
+#include "core/Exceptions.h"
 
 namespace pe
 {
@@ -10,5 +11,15 @@ namespace pe
     SimTime Enterprise::currentTime() const
     {
         return currentTime_;
+    }
+
+    void Enterprise::advance(SimTime until)
+    {
+        if (until < currentTime_)
+        {
+            throw InvalidArgumentError("Заданное время меньше текущего");
+        }
+
+        currentTime_ = until;
     }
 }
