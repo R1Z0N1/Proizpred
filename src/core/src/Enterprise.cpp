@@ -34,7 +34,7 @@ namespace pe
         // Реализация планирования заказа
     }
 
-    void Enterprise::ReportEquipmentFailure(EquipmentId equipment)
+    void Enterprise::reportEquipmentFailure(EquipmentId equipment)
     {
         // Реализация обработки отказа оборудования
     }
