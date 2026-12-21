@@ -54,4 +54,26 @@ namespace pe
 
         return "Unknown";
     }
+
+    std::string_view toString(Qualification q)
+    {
+        switch (q)
+        {
+            case Qualification::Apprentice: return "Apprentice";
+            case Qualification::Worker:     return "Worker";
+            case Qualification::Master:     return "Master";
+        }
+        return "Unknown";
+    }
+
+    std::string_view toString(EquipmentType t)
+    {
+        switch (t)
+        {
+            case EquipmentType::Lathe: return "Lathe";
+            case EquipmentType::Mill:  return "Mill";
+            case EquipmentType::Press: return "Press";
+        }
+        return "Unknown";
+    }
 }

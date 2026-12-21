@@ -30,6 +30,8 @@ namespace pe
 
     enum class EquipmentState{Idle,Busy,Broken};
     enum class EmployeeState{Free,Busy,Absent};
+    enum class Qualification{Apprentice,Worker,Master};
+    enum class EquipmentType{Lathe,Mill,Press};
 
     std::string_view toString(OrderStatus s);
 
@@ -38,4 +40,8 @@ namespace pe
     std::string_view toString(EquipmentState s);
 
     std::string_view toString(EmployeeState s);
+
+    std::string_view toString(Qualification q);
+
+    std::string_view toString(EquipmentType t);
 }
