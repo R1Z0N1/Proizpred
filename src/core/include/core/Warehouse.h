@@ -1,0 +1,32 @@
+#pragma once
+
+#include "core/Material.h"
+#include "core/Types.h"
+
+#include <unordered_map>
+
+namespace pe {
+
+class Warehouse {
+public:
+void addMaterial(const Material& material);
+void addMaterialStock(MaterialId material_id, Quantity amount);
+Quantity availableMaterial(MaterialId material_id) const;
+
+void reserveMaterial(MaterialId material_id, OrderId order_id, Quantity amount);
+void releaseMaterialReservation(MaterialId material_id, OrderId order_id, Quantity amount);
+void consumeReservedMaterial(MaterialId material_id, OrderId order_id, Quantity amount);
+
+void receiveProduct(ProductId product_id, Quantity amount);
+Quantity productStock(ProductId product_id) const;
+void shipProduct(ProductId product_id, Quantity amount);
+
+private:
+const Material& findMaterial(MaterialId material_id) const;
+Material& findMaterial(MaterialId material_id);
+
+std::unordered_map<MaterialId, Material> materials_;
+std::unordered_map<ProductId, Quantity> products_;
+};
+
+} // namespace pe
