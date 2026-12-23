@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
-#include "Order.h"
-#include "Planner.h"
+#include "core/Order.h"
+#include "core/Planner.h"
 #include "core/Exceptions.h"
 
 namespace pe
@@ -62,5 +62,15 @@ namespace pe
         EXPECT_THROW(order.cancel(), InvalidOrderStateError);
         EXPECT_THROW(order.startProduction(0), InvalidOrderStateError);
         EXPECT_THROW(order.changePriority(Priority::Urgent), InvalidOrderStateError);
+    }
+
+    TEST(OrderTest, DeadlineIsIndependentOfPostponedStart)
+    {
+        Order order(1, 2, 1, Priority::High, 60);
+        order.postpone(40);
+        EXPECT_EQ(order.deadline(), 60);
+        EXPECT_EQ(order.earliestStart(), 40);
+        EXPECT_THROW(Order(1, 2, 1, Priority::Normal, -1), InvalidArgumentError);
+        EXPECT_FALSE(Order(1, 2, 1, Priority::Normal).deadline());
     }
 }

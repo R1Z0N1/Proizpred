@@ -1,4 +1,4 @@
-#include "Order.h"
+#include "core/Order.h"
 #include "core/Exceptions.h"
 
 namespace pe
@@ -12,11 +12,14 @@ namespace pe
         }
     }
 
-    Order::Order(OrderId id, ProductId product, Quantity quantity, Priority priority)
-        : id_(id), product_(product), quantity_(quantity), priority_(priority)
+    Order::Order(OrderId id, ProductId product, Quantity quantity, Priority priority,
+                 std::optional<SimTime> deadline)
+        : id_(id), product_(product), quantity_(quantity), priority_(priority), deadline_(deadline)
     {
         if (quantity <= 0)
             throw InvalidArgumentError("Количество продукции должно быть положительным");
+        if (deadline && *deadline < 0)
+            throw InvalidArgumentError("Срок заказа не может быть отрицательным");
         validatePriority(priority);
     }
 
@@ -28,6 +31,7 @@ namespace pe
 
     void Order::setSlot(std::optional<ProductionSlot> slot) noexcept
     {
+        operations_.clear();
         slot_ = slot;
         status_ = slot ? OrderStatus::Planned : OrderStatus::New;
     }
@@ -56,12 +60,13 @@ namespace pe
     {
         if (status_ != OrderStatus::Planned || now != slot_->start)
             throw InvalidOrderStateError("Для запуска нужен план на текущую минуту");
+        lastProgressTime_ = now;
         status_ = OrderStatus::InProduction;
     }
 
     void Order::finishProduction(SimTime now)
     {
-        if (status_ != OrderStatus::InProduction || now < slot_->finish)
+        if (status_ != OrderStatus::InProduction || !slot_ || now < slot_->finish)
             throw InvalidOrderStateError("Производство ещё не завершено");
         status_ = OrderStatus::QualityCheck;
     }
@@ -83,6 +88,7 @@ namespace pe
     void Order::cancel()
     {
         requirePending();
+        operations_.clear();
         slot_.reset();
         status_ = OrderStatus::Cancelled;
     }
