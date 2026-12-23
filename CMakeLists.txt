@@ -11,6 +11,7 @@ else()
 endif()
 
 add_subdirectory(src/core)
+add_subdirectory(src/storage)
 add_subdirectory(src/app)
 
 enable_testing()

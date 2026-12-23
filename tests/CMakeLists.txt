@@ -11,5 +11,6 @@ include(GoogleTest)
 
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS test_*.cpp)
 add_executable(core_tests ${TEST_SOURCES})
-target_link_libraries(core_tests PRIVATE core GTest::gtest_main)
+target_link_libraries(core_tests PRIVATE core storage GTest::gtest_main)
+target_compile_definitions(core_tests PRIVATE SAMPLE_DATA_PATH="${PROJECT_SOURCE_DIR}/data/sample_data.json")
 gtest_discover_tests(core_tests)
