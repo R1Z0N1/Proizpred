@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "currentTime": 60,
+  "orders": [
+    {
+      "id": 1,
+      "product": 101,
+      "quantity": 25,
+      "priority": "High",
+      "status": "InProduction",
+      "earliestStart": 0,
+      "slot": { "start": 30, "finish": 90 }
+    },
+    {
+      "id": 2,
+      "product": 102,
+      "quantity": 10,
+      "priority": "Normal",
+      "status": "New",
+      "earliestStart": 120,
+      "slot": null
+    }
+  ]
+}
