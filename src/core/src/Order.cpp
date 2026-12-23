@@ -1,0 +1,95 @@
+#include "core/Order.h"
+#include "core/Exceptions.h"
+
+namespace pe
+{
+    namespace
+    {
+        void validatePriority(Priority priority)
+        {
+            if (priority < Priority::Low || priority > Priority::Urgent)
+                throw InvalidArgumentError("Неизвестный приоритет заказа");
+        }
+    }
+
+    Order::Order(OrderId id, ProductId product, Quantity quantity, Priority priority,
+                 std::optional<SimTime> deadline)
+        : id_(id), product_(product), quantity_(quantity), priority_(priority), deadline_(deadline)
+    {
+        if (quantity <= 0)
+            throw InvalidArgumentError("Количество продукции должно быть положительным");
+        if (deadline && *deadline < 0)
+            throw InvalidArgumentError("Срок заказа не может быть отрицательным");
+        validatePriority(priority);
+    }
+
+    void Order::requirePending() const
+    {
+        if (status_ != OrderStatus::New && status_ != OrderStatus::Planned)
+            throw InvalidOrderStateError("Изменить можно только новый или запланированный заказ");
+    }
+
+    void Order::setSlot(std::optional<ProductionSlot> slot) noexcept
+    {
+        operations_.clear();
+        slot_ = slot;
+        status_ = slot ? OrderStatus::Planned : OrderStatus::New;
+    }
+
+    void Order::changePriority(Priority priority)
+    {
+        requirePending();
+        validatePriority(priority);
+        if (priority_ != priority)
+        {
+            priority_ = priority;
+            setSlot(std::nullopt);
+        }
+    }
+
+    void Order::postpone(SimTime newStart)
+    {
+        requirePending();
+        if (newStart <= (slot_ ? slot_->start : earliestStart_))
+            throw InvalidArgumentError("Перенос возможен только на более позднее время");
+        earliestStart_ = newStart;
+        setSlot(std::nullopt);
+    }
+
+    void Order::startProduction(SimTime now)
+    {
+        if (status_ != OrderStatus::Planned || now != slot_->start)
+            throw InvalidOrderStateError("Для запуска нужен план на текущую минуту");
+        lastProgressTime_ = now;
+        status_ = OrderStatus::InProduction;
+    }
+
+    void Order::finishProduction(SimTime now)
+    {
+        if (status_ != OrderStatus::InProduction || !slot_ || now < slot_->finish)
+            throw InvalidOrderStateError("Производство ещё не завершено");
+        status_ = OrderStatus::QualityCheck;
+    }
+
+    void Order::acceptIntoStock()
+    {
+        if (status_ != OrderStatus::QualityCheck)
+            throw InvalidOrderStateError("Партия должна пройти контроль качества");
+        status_ = OrderStatus::InStock;
+    }
+
+    void Order::ship()
+    {
+        if (status_ != OrderStatus::InStock)
+            throw InvalidOrderStateError("Отгрузка возможна только со склада");
+        status_ = OrderStatus::Shipped;
+    }
+
+    void Order::cancel()
+    {
+        requirePending();
+        operations_.clear();
+        slot_.reset();
+        status_ = OrderStatus::Cancelled;
+    }
+}
