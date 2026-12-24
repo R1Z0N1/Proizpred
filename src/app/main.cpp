@@ -13,7 +13,7 @@ namespace
     {
         pe::Enterprise enterprise;
         pe::ConsoleUi ui(enterprise, std::cin, std::cout);
-        const auto example = executable.parent_path() / "acceptance.json";
+        const auto example = executable.parent_path() / "start.json";
         ui.run(file.u8string(), example.u8string());
         return 0;
     }

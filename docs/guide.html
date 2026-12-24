@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Первая смена · Памятка диспетчера</title>
+<style>
+*{box-sizing:border-box}body{background:#eef3f5;color:#183144;font:16px/1.52 "Segoe UI",Arial,sans-serif;margin:0}main{max-width:930px;margin:24px auto;background:white;padding:clamp(18px,5vw,56px)}
+header{border-top:6px solid #147562;padding:20px 0 8px}small{font-weight:700;letter-spacing:1.7px;color:#126756}
+h1,h2,h3,p{margin:0 0 10px}h1{font-size:clamp(32px,5vw,45px);line-height:1.2}h2{margin-top:24px;font-size:23px}h3{font-size:17px}
+nav{display:flex;flex-wrap:wrap;gap:8px 18px;padding:10px 0}a{color:#0c695c;text-underline-offset:4px}aside{background:#e6f5ee;border-left:4px solid #147562;padding:12px 16px;margin:14px 0}
+table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:9px 10px;vertical-align:top;border-bottom:1px solid #d7e0e5}th{background:#183144;color:white;font-size:14px}td:first-child{font-weight:600;width:27%}td:nth-child(2){width:30%}kbd{font:600 .94em Consolas,monospace;border-radius:4px;background:#edf2f5;padding:2px 5px;white-space:nowrap;color:#123751}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 26px}.grid>div{border-top:2px solid #84b6ab;padding-top:10px}section{scroll-margin:10px}footer{font-size:14px;margin-top:22px;color:#496171}
+@media(max-width:620px){main{margin:0}.grid{grid-template-columns:1fr}tr,td{display:block}td:first-child,td:nth-child(2){width:auto}td{padding:4px;border:0}tr{margin:12px 0;border-bottom:1px solid #ccd9df}thead{display:none}}
+@page{size:A4;margin:14mm}
+@media print{body{font-size:10.5pt;background:white}main{padding:0;margin:0;max-width:none}nav,footer{display:none}h1{font-size:26pt}h2{margin-top:13px;font-size:15pt}td,th{padding:6px}th{color:#183144}#work{break-before:page}tr,.grid>div{break-inside:avoid}}
+</style>
+<main>
+<header id="top"><small>ПРОИЗВОДСТВЕННОЕ ПРЕДПРИЯТИЕ &nbsp; / &nbsp; ДИСПЕТЧЕР</small>
+<h1>Первая смена</h1>
+<p>Проведите партию из 50 втулок от проверки сырья до отгрузки. Для тренировки достаточно выбрать готовый пример.</p>
+<nav><a href="#stock">Проверить сырьё</a><a href="#order">Сделать заказ</a><a href="#work">Рабочая смена</a><a href="#problems">Решить проблему</a></nav></header>
+<p>Распакуйте архив целиком и откройте <b>app.exe</b>. На экране «Начало работы» нажмите <kbd>1</kbd> и Enter. Загрузятся шесть изделий, четыре станка и пять сотрудников. Очередь пока пустая.</p>
+<aside><b>Как читать команды.</b> После каждого значения нажимайте Enter. Запись <kbd>5 → 3</kbd> означает «введите 5, подтвердите, затем введите 3 и подтвердите». Саму стрелку и знак № вводить не нужно.</aside>
+<section id="stock"><h2>01 &nbsp; Проверьте запас</h2>
+<p>Из главного меню выберите <kbd>5 → 3</kbd> — «Просмотр» → «Склад и ресурсы». Найдите блок «Склад». <b>Всего</b> — физический остаток, <b>Резерв</b> — отложено для заказов, <b>Свободно</b> — сколько можно использовать сейчас.</p>
+<p>Для 50 втулок нужно 5 000 г стали и 100 мл смазки. В учебной смене свободно 50 000 г и 1 500 мл. Обоих материалов хватает. Нажмите <kbd>0</kbd> для возврата в главное меню.</p></section>
+<section id="order"><h2>02 &nbsp; Изготовьте и отгрузите партию</h2>
+<p>В главном меню выберите <kbd>1</kbd> — «Производство». До конца таблицы оставайтесь в этом разделе. В примере используется первый заказ новой учебной смены.</p>
+<table><thead><tr><th>Действие</th><th>Ввод по порядку</th><th>Что проверить</th></tr></thead><tbody>
+<tr><td>Создать заказ</td><td><kbd>2 → 101 → 50 → 3 → 160</kbd></td><td>Заказ №1. Втулка, 50 штук, высокий приоритет, срок 160 минут.</td></tr>
+<tr><td>Рассчитать план</td><td><kbd>3 → 1</kbd></td><td>Точение до минуты 100, фрезерование до 150.</td></tr>
+<tr><td>Продвинуть время</td><td><kbd>4 → 150</kbd></td><td>Заказ на контроле. Вводится минута от начала смены.</td></tr>
+<tr><td>Провести контроль</td><td><kbd>8 → 1 → 1</kbd></td><td>Обнаружен один дефект. Принято 49, списана одна втулка.</td></tr>
+<tr><td>Отгрузить</td><td><kbd>9 → 1</kbd></td><td>Заказ №1 отгружен. На складе не осталось втулок.</td></tr>
+</tbody></table>
+<p style="margin-top:12px">Нажмите <kbd>0</kbd>, затем <kbd>5 → 3</kbd>. После выпуска осталось 45 000 г стали и 1 400 мл смазки. Для просмотра истории вернитесь через <kbd>0</kbd> и выберите <kbd>3 → 1</kbd>.</p></section>
+<section id="work"><h2>03 &nbsp; Откройте или сохраните смену</h2>
+<div class="grid"><div><h3>Продолжить работу</h3>При запуске выберите <kbd>2</kbd>. Найдите имя своей смены в списке и введите номер строки. Сверьте минуту и количество заказов. Для файла из другой папки можно ввести полный путь без кавычек.</div>
+<div><h3>Создать предприятие</h3>При запуске выберите <kbd>3</kbd>. Подготовьте названия и остатки сырья, типы станков, сотрудников и их квалификацию, нормы и операции на одно изделие. После заполнения подтвердите создание и сохраните смену.</div>
+<div><h3>Сохранить результат</h3>Из главного меню выберите <kbd>3 → 3</kbd>. Введите, например, «Утро 01» без кавычек. Рядом с программой появится файл «Утро 01.json». При пустом вводе используется «Смена.json». Для копии выберите другое имя.</div>
+<div><h3>Завершить смену</h3>Вернитесь в главное меню и нажмите <kbd>0</kbd>. Если данные изменились, <kbd>2</kbd> сохранит их перед выходом, <kbd>1</kbd> продолжит без сохранения, <kbd>0</kbd> отменит выход. При закрытии окна крестиком изменения теряются.</div></div>
+<aside>Для работы со своими заказами выбирайте своё сохранение. Учебная смена всегда запускается заново. Журнал очищается при загрузке и выходе.</aside></section>
+<section id="problems"><h2>04 &nbsp; Что делать, если работа остановилась</h2>
+<p>Все пути ниже начинаются в главном меню. В разделе нажмите <kbd>0</kbd> для возврата, во время ввода параметров — <kbd>/</kbd> для отмены. <kbd>?</kbd> повторяет меню и в главном меню открывает памятку.</p>
+<div class="grid"><div><h3>Не хватает материала</h3>Проверьте «Свободно» через <kbd>5 → 3</kbd>. После фактического поступления выберите <kbd>2 → 7</kbd>, введите номер материала и добавленное количество в единицах склада. Сверьте план через <kbd>1 → 1</kbd>.</div>
+<div><h3>Неизвестное изделие</h3>Введите номер из списка, например <kbd>101</kbd> для втулки в учебной смене. Состав и маршрут смотрите через <kbd>4 → 1</kbd>. Для добавления изделия выберите <kbd>4 → 5</kbd>.</div>
+<div><h3>Сломался станок</h3>Откройте <kbd>2 → 1</kbd>, укажите номер станка. После ремонта выберите <kbd>2 → 2</kbd> и номер. Новый срок проверьте через <kbd>5 → 1</kbd> по номеру заказа.</div>
+<div><h3>Сотрудник отсутствует</h3>Выберите <kbd>2 → 5</kbd>, номер сотрудника и минуту возврата. Если срок неизвестен, оставьте поле пустым. По возвращении используйте <kbd>2 → 6</kbd>.</div>
+<div><h3>Отгрузка недоступна</h3>Проверьте статус через <kbd>5 → 1</kbd>. Дождитесь конца производства и выполните контроль. При браке выше 2% партия отклоняется целиком. Повторная проверка невозможна.</div>
+<div><h3>Не видно сохранения</h3>Список показывает файлы рядом с программой. Укажите полный путь или поместите копию нужного файла в папку приложения. При ошибке записи выберите доступную для записи папку.</div></div></section>
+<footer><a href="#top">К началу</a> · Для печати нажмите Ctrl+P. Дополнительные учебные сценарии описаны в README.md.</footer>
+</main></html>

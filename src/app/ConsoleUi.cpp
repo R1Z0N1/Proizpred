@@ -32,7 +32,7 @@ namespace pe
                 "Отменить заказ", "Контроль качества", "Отгрузить"}},
             {"Ресурсы", 10, {"Поломка", "Ремонт", "Простой станка", "Вернуть станок",
                 "Отсутствие сотрудника", "Вернуть сотрудника", "Пополнить сырьё"}},
-            {"Данные", 17, {"Журнал", "Открыть JSON", "Сохранить JSON", "Фильтр журнала",
+            {"Данные", 17, {"Журнал", "Открыть смену", "Сохранить смену", "Фильтр журнала",
                 "Новое предприятие"}},
             {"Предприятие", 22, {"Справочники", "Новый материал", "Новый станок",
                 "Новый сотрудник", "Новое изделие"}},
@@ -53,7 +53,7 @@ namespace pe
             {
                 for (std::size_t i = 0; i < sections.size(); ++i)
                     out << "  " << i + 1 << ". " << sections[i].title << '\n';
-                out << "\n  0. Выход\n";
+                out << "\n  ?  Краткая инструкция     0. Выход\n";
             }
         }
 
@@ -61,6 +61,39 @@ namespace pe
             "Создание", "Статус", "Поломка", "Дефицит", "Брак",
             "Перенос", "Приоритет", "Простой", "Восстановление", "Контроль качества"
         };
+
+        constexpr auto help = R"(
+  ПАМЯТКА ДИСПЕТЧЕРА
+  Числа в каждой строке вводите из главного меню, по одному с Enter.
+  5 → 3   Склад. Для новых заказов смотрите колонку «Свободно».
+  2 → 7   Пополнить сырьё. Введите номер материала и количество.
+  4 → 1   Справочники. Здесь указаны нормы расхода и операции.
+  1 → 2   Создать заказ. Выберите изделие, количество, приоритет и срок.
+  1 → 3   Рассчитать план. Введите номер заказа и запомните конец партии.
+  1 → 4   Перейти к минуте окончания. Укажите время от начала смены.
+  1 → 8   Контроль. Введите номер заказа и число дефектных изделий.
+  1 → 9   Отгрузить принятую партию по номеру заказа.
+  3 → 3   Сохранить смену. Журнал доступен только в текущем сеансе.
+
+  0 возвращает из раздела в главное меню. / отменяет ввод.
+  Подробный пример с числами — в файле guide.html рядом с программой.
+)";
+
+        const std::map<std::string, std::string> examples{
+            {"start.json", "Начало смены без заказов"},
+            {"queue.json", "Очередь заказов"},
+            {"plan.json", "Готовый план"},
+            {"shift.json", "Смена в работе"},
+            {"quality.json", "Контроль качества"},
+            {"failure.json", "Поломка станка"},
+            {"acceptance.json", "Нехватка сырья"}
+        };
+
+        std::filesystem::path dataFolder(const std::string& example)
+        {
+            const auto folder = std::filesystem::u8path(example).parent_path();
+            return folder.empty() ? std::filesystem::current_path() : folder;
+        }
 
         struct EndOfInput {};
         struct CancelInput {};
@@ -127,22 +160,115 @@ namespace pe
         }
     }
 
+    bool ConsoleUi::startSession()
+    {
+        while (true)
+        {
+            out_ << "\n  НАЧАЛО РАБОТЫ\n"
+                 << "  1. Начать учебную смену   — каталог изделий, сырьё и сотрудники\n"
+                 << "  2. Открыть смену          — сохранения и примеры\n"
+                 << "  3. Создать предприятие    — заполнить справочники с нуля\n"
+                 << "\n  ?  Краткая инструкция     0. Выход\n";
+            try
+            {
+                const auto input = line("Выберите действие");
+                if (input == "0") return false;
+                if (input == "?") { out_ << help; continue; }
+                if (input == "1")
+                {
+                    if (exampleFile_.empty() || !std::filesystem::is_regular_file(jsonPath(exampleFile_)))
+                        throw StorageError("Нет учебного файла. Откройте смену или создайте предприятие.");
+                    load(exampleFile_);
+                }
+                else if (input == "2") load(chooseFile());
+                else if (input == "3")
+                {
+                    editCatalog(21);
+                    dirty_ = true;
+                }
+                else throw InvalidArgumentError("Выберите 1, 2, 3 или 0 для выхода.");
+                return true;
+            }
+            catch (const EndOfInput&) { return false; }
+            catch (const CancelInput&) { out_ << "Ввод отменён.\n"; }
+            catch (const EnterpriseError& error) { out_ << "Ошибка. " << error.what() << '\n'; }
+            catch (const std::filesystem::filesystem_error& error)
+            {
+                out_ << "Ошибка доступа к файлу. " << error.what() << '\n';
+            }
+        }
+    }
+
+    std::string ConsoleUi::chooseFile()
+    {
+        namespace fs = std::filesystem;
+        const auto folder = dataFolder(exampleFile_);
+        std::vector<fs::path> saved, samples;
+        for (const auto& entry : fs::directory_iterator(folder))
+        {
+            const auto& path = entry.path();
+            if (!entry.is_regular_file() || path.extension() != ".json") continue;
+            (examples.count(path.filename().u8string()) ? samples : saved).push_back(path);
+        }
+        std::sort(saved.begin(), saved.end());
+        std::sort(samples.begin(), samples.end());
+        out_ << "\n  СОХРАНЁННЫЕ СМЕНЫ\n";
+        if (saved.empty()) out_ << "  Сохранений рядом с программой пока нет.\n";
+        std::size_t n = 0;
+        for (const auto& path : saved)
+            out_ << "  " << ++n << ". " << path.filename().u8string() << '\n';
+        if (!samples.empty()) out_ << "\n  УЧЕБНЫЕ ПРИМЕРЫ\n";
+        for (const auto& path : samples)
+        {
+            const auto name = path.filename().u8string();
+            out_ << "  " << ++n << ". " << examples.at(name) << "  (" << name << ")\n";
+        }
+        const auto input = line("Номер из списка или путь к файлу (0 назад)");
+        if (input == "0") throw CancelInput{};
+        if (!input.empty() && input.find_first_not_of("0123456789") == std::string::npos)
+        {
+            const auto index = number<std::size_t>(input);
+            if (index == 0 || index > n) throw InvalidArgumentError("Такого номера в списке нет.");
+            return (index <= saved.size() ? saved[index - 1] : samples[index - saved.size() - 1]).u8string();
+        }
+        return (folder / jsonPath(input)).u8string();
+    }
+
     void ConsoleUi::load(const std::string& file)
     {
-        enterprise_.load(JsonRepository(jsonPath(file)));
+        const auto path = jsonPath(file);
+        Enterprise next;
+        next.load(JsonRepository(path));
+        const auto state = next.snapshot();
+        if (state.products.empty())
+            throw StorageError("В файле нет изделий. Выберите другую смену или создайте предприятие.");
+        enterprise_ = std::move(next);
         dirty_ = false;
-        out_ << "Загружено из " << file << '\n' << enterprise_.statusReport() << '\n';
+        out_ << "\n  Загружено из " << path.filename().u8string() << "  |  Минута " << state.currentTime
+             << "\n  Изделий: " << state.products.size() << "   Заказов: " << state.orders.size()
+             << "   Станков: " << state.equipment.size() << "   Сотрудников: " << state.employees.size() << '\n';
     }
 
     void ConsoleUi::save()
     {
-        const auto file = line("Путь для сохранения JSON");
-        const auto path = jsonPath(file);
-        if (std::filesystem::exists(path) && !confirm("Файл существует. Заменить? (1 да, 0 нет)"))
-            throw CancelInput{};
+        namespace fs = std::filesystem;
+        const auto folder = dataFolder(exampleFile_);
+        const auto name = line("Имя смены или путь (Enter — Смена.json)");
+        auto path = folder / jsonPath(name.empty() ? "Смена.json" : name);
+        if (path.extension() != ".json") path += ".json";
+        if (fs::exists(path))
+        {
+            for (const auto& item : examples)
+            {
+                const auto sample = folder / item.first;
+                if (fs::exists(sample) && fs::equivalent(path, sample))
+                    throw InvalidArgumentError("Это учебный пример. Сохраните смену под другим именем.");
+            }
+            if (!confirm("Файл существует. Заменить? (1 да, 0 нет)")) throw CancelInput{};
+        }
         enterprise_.save(JsonRepository(path));
         dirty_ = false;
-        out_ << "Сохранено в " << file << '\n';
+        out_ << "Сохранено в " << path.u8string() << '\n';
     }
 
     void ConsoleUi::protectChanges()
@@ -295,8 +421,7 @@ namespace pe
             throw CancelInput{};
         protectChanges();
         enterprise_.create(draft);
-        out_ << "Предприятие создано. Создать заказ можно в разделе «Производство», сохранить — в разделе «Данные».\n"
-             << enterprise_.statusReport() << '\n';
+        out_ << "Предприятие создано. Создать заказ можно в разделе «Производство», сохранить — в разделе «Данные».\n";
     }
 
     void ConsoleUi::journal(bool filtered)
@@ -357,7 +482,7 @@ namespace pe
             const auto& products = enterprise_.snapshot().products;
             if (products.empty())
                 throw InvalidArgumentError("Каталог изделий пуст. В главном меню выберите 3 (Данные), "
-                                           "затем 2 (Открыть JSON) или 5 (Новое предприятие).");
+                                           "затем 2 (Открыть смену) или 5 (Новое предприятие).");
 
             out_ << "Доступные изделия:\n";
             for (const auto& item : products)
@@ -455,9 +580,7 @@ namespace pe
         case 17: journal(false); return;
         case 18:
         {
-            auto file = line(exampleFile_.empty() ? "Путь к JSON" : "Путь к JSON (Enter для учебного примера)");
-            if (file.empty()) file = exampleFile_;
-            if (file.empty()) throw InvalidArgumentError("Укажите путь к файлу");
+            const auto file = chooseFile();
             if (dirty_) protectChanges();
             else if (!enterprise_.events().empty() &&
                 !confirm("Заменить состояние и очистить журнал? (1 да, 0 нет)"))
@@ -495,14 +618,10 @@ namespace pe
             try { load(initialFile); }
             catch (const EnterpriseError& error) { out_ << "Ошибка загрузки. " << error.what() << '\n'; }
         }
+        if (enterprise_.snapshot().products.empty() && !startSession()) return;
         const Section* section = nullptr;
         showMenu(out_, section);
-        if (enterprise_.snapshot().products.empty())
-        {
-            out_ << "\n  Для начала откройте «Данные» → «Новое предприятие».\n";
-            if (!exampleFile_.empty())
-                out_ << "  Для запуска примера выберите «Данные» → «Открыть JSON» и нажмите Enter.\n";
-        }
+        out_ << "\n  Проверить сырьё: 5 → 3. Создать заказ: 1 → 2. После каждой цифры нажмите Enter.\n";
         for (;;)
         {
             try
@@ -512,6 +631,7 @@ namespace pe
                 const auto input = line(section ? "Команда (? меню, 0 назад)" : "Раздел (1–5, 0 выход)");
                 if (input == "?")
                 {
+                    if (!section) out_ << help;
                     showMenu(out_, section);
                     continue;
                 }

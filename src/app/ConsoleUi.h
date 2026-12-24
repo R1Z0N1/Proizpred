@@ -22,6 +22,8 @@ namespace pe
         Priority priority();
         void execute(int command);
         void journal(bool filtered);
+        bool startSession();
+        std::string chooseFile();
         void load(const std::string& file);
         void save();
         void editCatalog(int command);
