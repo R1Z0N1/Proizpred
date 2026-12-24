@@ -24,6 +24,9 @@ public:
 
     Quantity materialRequired(MaterialId materialId, Quantity productQty) const;
 
+    // Самая ранняя готовность всей партии без очереди и простоев.
+    SimTime earliestFinish(Quantity quantity, SimTime start) const;
+
     void addOperation(const Operation& op);
 
     const std::vector<Operation>& route() const noexcept;

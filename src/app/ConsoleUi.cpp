@@ -73,7 +73,7 @@ namespace pe
   1 → 4   Перейти к минуте окончания. Укажите время от начала смены.
   1 → 8   Контроль. Введите номер заказа и число дефектных изделий.
   1 → 9   Отгрузить принятую партию по номеру заказа.
-  3 → 3   Сохранить смену. Журнал доступен только в текущем сеансе.
+  3 → 3   Сохранить смену вместе с журналом. История событий: 3 → 1.
 
   0 возвращает из раздела в главное меню. / отменяет ввод.
   Подробный пример с числами — в файле guide.html рядом с программой.
@@ -246,7 +246,8 @@ namespace pe
         dirty_ = false;
         out_ << "\n  Загружено из " << path.filename().u8string() << "  |  Минута " << state.currentTime
              << "\n  Изделий: " << state.products.size() << "   Заказов: " << state.orders.size()
-             << "   Станков: " << state.equipment.size() << "   Сотрудников: " << state.employees.size() << '\n';
+             << "   Станков: " << state.equipment.size() << "   Сотрудников: " << state.employees.size()
+             << "   Событий: " << state.journal.entries().size() << '\n';
     }
 
     void ConsoleUi::save()
@@ -274,7 +275,7 @@ namespace pe
     void ConsoleUi::protectChanges()
     {
         if (!dirty_) return;
-        out_ << "\n  Есть несохранённые изменения. Журнал хранится только до конца сеанса.\n";
+        out_ << "\n  Есть несохранённые изменения. Сохраните смену, чтобы не потерять новые события.\n";
         const auto choice = line("1 продолжить без сохранения, 2 сохранить, 0 отменить");
         if (choice == "2") save();
         else if (choice != "1") throw CancelInput{};
@@ -489,6 +490,7 @@ namespace pe
                 out_ << "  №" << item.id() << "  " << item.name() << '\n';
 
             ProductId product{};
+            auto selected = products.end();
             for (;;)
             {
                 const auto input = line("Номер изделия (/ отмена)");
@@ -501,14 +503,41 @@ namespace pe
                     out_ << error.what() << '\n';
                     continue;
                 }
-                if (std::any_of(products.begin(), products.end(),
-                                [product](const auto& item) { return item.id() == product; }))
-                    break;
+                selected = std::find_if(products.begin(), products.end(),
+                                        [product](const auto& item) { return item.id() == product; });
+                if (selected != products.end()) break;
                 out_ << "Вид продукции №" << product << " не найден. Выберите номер из списка.\n";
             }
             const auto quantity = number<Quantity>(line("Количество изделий"));
+            const auto now = enterprise_.currentTime();
+            const auto earliest = selected->earliestFinish(quantity, now);
+            out_ << "Минимум на партию: " << earliest - now << " мин. Сейчас минута " << now
+                 << ".\nБез очереди и простоев заказ будет готов на минуте " << earliest << ".\n";
             const auto level = priority();
-            const auto deadline = optionalNumber<SimTime>(line("Срок готовности (Enter без срока)"));
+            std::optional<SimTime> deadline;
+            for (;;)
+            {
+                const auto input = line(deadline
+                    ? "Новый срок (Enter без срока, ! оставить прежний, / отмена)"
+                    : "Срок готовности в минутах от начала смены (Enter без срока)");
+                if (deadline && input == "!") break;
+                try
+                {
+                    const auto value = optionalNumber<SimTime>(input);
+                    if (value && *value < 0)
+                        throw InvalidArgumentError("Срок не может быть отрицательным");
+                    deadline = value;
+                }
+                catch (const InvalidArgumentError& error)
+                {
+                    out_ << error.what() << '\n';
+                    continue;
+                }
+                if (!deadline || *deadline >= earliest) break;
+                out_ << "Предупреждение: к минуте " << *deadline << " изготовить партию невозможно.\n"
+                     << "Даже без ожидания она будет готова на минуте " << earliest
+                     << ". Минимальная просрочка: " << earliest - *deadline << " мин.\n";
+            }
             const auto id = enterprise_.createOrder(product, quantity, level, deadline);
             out_ << "Создан заказ №" << id << ". Для расчёта плана выберите 3.\n";
             return;
@@ -583,7 +612,7 @@ namespace pe
             const auto file = chooseFile();
             if (dirty_) protectChanges();
             else if (!enterprise_.events().empty() &&
-                !confirm("Заменить состояние и очистить журнал? (1 да, 0 нет)"))
+                !confirm("Открыть другую смену с её журналом? (1 да, 0 нет)"))
                 throw CancelInput{};
             load(file);
             return;

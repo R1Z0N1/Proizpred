@@ -55,7 +55,7 @@ namespace pe
         // Итоги выпуска и отгрузки за всё время предприятия.
         std::string statisticsReport() const;
 
-        // Заменить состояние после успешной загрузки и начать новый журнал сеанса.
+        // Восстановить состояние и журнал смены только после успешной загрузки.
         void load(const IRepository& repository);
         // Сохранить заказы, склад, справочники, время и действующие простои.
         void save(const IRepository& repository) const;

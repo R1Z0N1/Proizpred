@@ -1,6 +1,7 @@
 #include "core/Product.h"
 #include "core/Exceptions.h"
 #include <limits>
+#include <limits>
 
 namespace pe
 {
@@ -32,6 +33,21 @@ Quantity Product::materialRequired(MaterialId materialId, Quantity productQty) c
     if (productQty > 0 && it->second > std::numeric_limits<Quantity>::max() / productQty)
         throw InvalidArgumentError("Слишком большая потребность в сырье");
     return it->second * productQty;
+}
+
+SimTime Product::earliestFinish(Quantity quantity, SimTime start) const
+{
+    if (quantity <= 0 || start < 0 || route_.empty())
+        throw InvalidArgumentError("Для расчёта нужен маршрут, положительный объём и корректное время");
+
+    SimTime finish = start;
+    for (const auto& step : route_)
+    {
+        if (step.durationMin() > (std::numeric_limits<SimTime>::max() - finish) / quantity)
+            throw InvalidArgumentError("Время изготовления партии выходит за допустимый диапазон");
+        finish += step.durationMin() * quantity;
+    }
+    return finish;
 }
 
 void Product::addOperation(const Operation& op)

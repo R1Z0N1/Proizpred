@@ -145,7 +145,8 @@ namespace pe
             {
                 out << "  |  план [" << slot->start << ", " << slot->finish << ")";
                 if (order.deadline() && slot->finish > *order.deadline())
-                    out << "\n    ! просрочка " << slot->finish - *order.deadline() << " мин";
+                    out << (slot->finish > currentTime_ ? "\n    ! Ожидаемая просрочка " : "\n    ! Фактическая просрочка ")
+                        << slot->finish - *order.deadline() << " мин";
             }
             else if (order.status() == OrderStatus::InProduction)
                 out << "  |  окончание неизвестно";

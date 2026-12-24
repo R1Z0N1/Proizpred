@@ -55,7 +55,7 @@ namespace
         restored.load(repo);
         EXPECT_EQ(plant.statusReport(), restored.statusReport());
         EXPECT_EQ(100, restored.snapshot().shortages.at(3).at(10));
-        EXPECT_TRUE(restored.events().empty());
+        EXPECT_EQ(plant.events().size(), restored.events().size());
         restored.restockMaterial(10, 100);
         restored.restockMaterial(20, 2);
         EXPECT_TRUE(restored.snapshot().shortages.empty());
@@ -493,7 +493,7 @@ namespace
         original.save(repo);
         Enterprise restored;
         restored.load(repo);
-        EXPECT_TRUE(restored.events().empty());
+        EXPECT_EQ(original.events().size(), restored.events().size());
         EXPECT_EQ(40, restored.currentTime());
         EXPECT_EQ(60, restored.snapshot().downtime.equipmentUntil.at(3));
         EXPECT_EQ(130, restored.snapshot().downtime.employeesUntil.at(8));
@@ -542,9 +542,78 @@ namespace
         repo.save(state);
         plant.load(repo);
         const auto before = plant.statusReport();
+        const auto count = plant.events().size();
         EXPECT_THROW(plant.advance(170), NotEnoughMaterialError);
-        EXPECT_TRUE(plant.events().empty());
+        EXPECT_EQ(count, plant.events().size());
         EXPECT_EQ(0, plant.currentTime());
         EXPECT_EQ(before, plant.statusReport());
+    }
+
+    TEST_F(RepositoryTest, RestoresOrderedJournalWithoutDuplicatesAndContinues)
+    {
+        const JsonRepository example(fs::path(SAMPLE_DATA_PATH).parent_path() / "acceptance.json");
+        Enterprise plant;
+        plant.load(example);
+        plant.planOrder(1);
+        plant.advance(40);
+        plant.reportEquipmentFailure(3);
+        const auto expected = plant.events();
+        ASSERT_FALSE(expected.empty());
+        JsonRepository repo(file);
+        plant.save(repo);
+
+        Enterprise restored;
+        restored.load(repo);
+        restored.load(repo);
+        const auto actual = restored.events();
+        ASSERT_EQ(expected.size(), actual.size());
+        for (std::size_t i = 0; i < actual.size(); ++i)
+        {
+            EXPECT_EQ(expected[i].time, actual[i].time);
+            EXPECT_EQ(expected[i].type, actual[i].type);
+            EXPECT_EQ(expected[i].description, actual[i].description);
+            EXPECT_EQ(expected[i].order, actual[i].order);
+            EXPECT_EQ(expected[i].equipment, actual[i].equipment);
+        }
+        EventFilter filter;
+        filter.type = EventType::EquipmentFailure;
+        filter.equipment = 3;
+        filter.order = 1;
+        EXPECT_EQ(restored.events(filter).size(), 1u);
+        restored.advance(60);
+        restored.repairEquipment(3);
+        restored.save(repo);
+        plant.load(repo);
+        EXPECT_GT(plant.events().size(), expected.size());
+        EXPECT_EQ(plant.events().size(), restored.events().size());
+        plant.load(example);
+        EXPECT_TRUE(plant.events().empty());
+    }
+
+    TEST_F(RepositoryTest, InvalidJournalCannotReplaceCurrentShift)
+    {
+        Enterprise plant;
+        plant.load(JsonRepository(fs::path(SAMPLE_DATA_PATH).parent_path() / "acceptance.json"));
+        plant.planOrder(1);
+        const auto report = plant.statusReport();
+        const auto before = plant.events();
+        ASSERT_FALSE(before.empty());
+        JsonRepository repo(file);
+        plant.save(repo);
+        auto state = repo.load();
+        state.journal.append({1, EventType::Downtime, "Событие из будущего"});
+        EXPECT_THROW(repo.save(state), StorageError);
+        EXPECT_EQ(repo.load().journal.entries().size(), before.size());
+
+        std::ifstream input(file);
+        std::string data((std::istreambuf_iterator<char>(input)), {});
+        input.close();
+        const auto pos = data.find("StatusChanged");
+        ASSERT_NE(pos, std::string::npos);
+        data.replace(pos, 13, "InvalidEvent");
+        std::ofstream(file) << data;
+        EXPECT_THROW(plant.load(repo), StorageError);
+        EXPECT_EQ(plant.events().size(), before.size());
+        EXPECT_EQ(plant.statusReport(), report);
     }
 }

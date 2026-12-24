@@ -17,7 +17,21 @@ namespace pe
     {
         namespace fs = std::filesystem;
         using Json = nlohmann::json;
-        constexpr int version = 3;
+        constexpr int version = 4;
+
+        // Имена в файле не зависят от языка интерфейса и порядка перечисления.
+        const std::map<EventType, std::string> eventNames{
+            {EventType::OrderCreated, "OrderCreated"},
+            {EventType::StatusChanged, "StatusChanged"},
+            {EventType::EquipmentFailure, "EquipmentFailure"},
+            {EventType::MaterialShortage, "MaterialShortage"},
+            {EventType::Defect, "Defect"},
+            {EventType::Postponed, "Postponed"},
+            {EventType::PriorityChanged, "PriorityChanged"},
+            {EventType::Downtime, "Downtime"},
+            {EventType::ResourceRestored, "ResourceRestored"},
+            {EventType::QualityChecked, "QualityChecked"}
+        };
 
         template<class T>
         T number(const Json& object, const char* key)
@@ -147,6 +161,13 @@ namespace pe
             for (const auto& [id, reason] : state.blocked)
                 if (!orders.count(id) || (!reason.noEquipment && !reason.noEmployee))
                     throw StorageError("Некорректная причина остановки");
+            for (const auto& event : state.journal.entries())
+            {
+                if (event.time > state.currentTime || !eventNames.count(event.type) ||
+                    (event.order && !orders.count(*event.order)) ||
+                    (event.equipment && !equipment.count(*event.equipment)))
+                    throw StorageError("Некорректное событие журнала смены");
+            }
             for (const auto& [id, material] : state.warehouse.materials())
                 for (const auto& reservation : material.reservations())
                     if (!orders.count(reservation.first))
@@ -303,6 +324,20 @@ namespace pe
                     {"specification", std::move(spec)}, {"route", std::move(route)}};
         }
 
+        Event readEvent(const Json& item)
+        {
+            const auto& name = item.at("type").get_ref<const std::string&>();
+            for (const auto& [type, label] : eventNames)
+            {
+                if (label != name) continue;
+                Event event{number<SimTime>(item, "time"), type, item.at("description").get<std::string>()};
+                if (!item.at("order").is_null()) event.order = number<OrderId>(item, "order");
+                if (!item.at("equipment").is_null()) event.equipment = number<EquipmentId>(item, "equipment");
+                return event;
+            }
+            throw StorageError("Неизвестный тип события журнала");
+        }
+
         EnterpriseSnapshot decode(const Json& root)
         {
             const auto format = number<int>(root, "version");
@@ -310,6 +345,11 @@ namespace pe
                 throw StorageError("Неподдерживаемая версия файла");
             EnterpriseSnapshot state;
             state.currentTime = number<SimTime>(root, "currentTime");
+            if (format >= 4)
+            {
+                for (const auto& entry : array(root, "journal"))
+                    state.journal.append(readEvent(entry));
+            }
             for (const auto& item : array(root, "orders"))
             {
                 const auto& order = state.orders.emplace_back(readOrder(item, format));
@@ -361,8 +401,15 @@ namespace pe
         Json encode(const EnterpriseSnapshot& state)
         {
             Json root = {{"version", version}, {"currentTime", state.currentTime},
-                         {"warehouse", writeWarehouse(state.warehouse)}, {"orders", Json::array()},
+                         {"journal", Json::array()}, {"warehouse", writeWarehouse(state.warehouse)},
+                         {"orders", Json::array()},
                          {"products", Json::array()}, {"equipment", Json::array()}, {"employees", Json::array()}};
+            for (const auto& event : state.journal.entries())
+                root["journal"].push_back({
+                    {"time", event.time}, {"type", eventNames.at(event.type)}, {"description", event.description},
+                    {"order", event.order ? Json(*event.order) : Json(nullptr)},
+                    {"equipment", event.equipment ? Json(*event.equipment) : Json(nullptr)}
+                });
             for (const auto& order : state.orders)
             {
                 auto item = writeOrder(order);

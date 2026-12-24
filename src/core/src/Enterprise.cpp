@@ -58,6 +58,9 @@ namespace pe
         Enterprise next;
         if (state.currentTime < 0)
             throw StorageError("Отрицательное время предприятия");
+        if (!state.journal.entries().empty() && state.journal.entries().back().time > state.currentTime)
+            throw StorageError("Событие журнала позже времени смены");
+        next.log_ = std::move(state.journal);
         next.currentTime_ = state.currentTime;
         std::set<OrderId> ids;
         for (const auto& saved : state.orders)
@@ -120,7 +123,7 @@ namespace pe
     EnterpriseSnapshot Enterprise::snapshot() const
     {
         EnterpriseSnapshot state{currentTime_, {}, warehouse_, products_, equipment_, employees_, downtime_,
-                                 shortages_, blocked_};
+                                 shortages_, blocked_, log_};
         for (const auto& order : orders_)
             state.orders.push_back(order.snapshot());
         return state;
