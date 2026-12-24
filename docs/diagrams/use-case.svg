@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 960" width="1100" height="960" role="img" aria-labelledby="title desc">
+  <title id="title">Варианты использования производственного предприятия</title>
+  <desc id="desc">Диспетчер работает с восемью сценариями. Пунктиром показаны обязательные действия внутри сценариев.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+      <path d="M1 1L11 6L1 11" fill="none" stroke="#22736c" stroke-width="1.5"/>
+    </marker>
+    <style>
+      text {font-family:Arial,sans-serif;fill:#173451;text-anchor:middle;font-size:18px}
+      .hint {font-size:15px;fill:#14675f}
+      .id {font-size:13px;fill:#345c90;font-weight:bold;letter-spacing:1px}
+    </style>
+  </defs>
+  <rect width="1100" height="960" fill="white"/>
+  <rect x="202" y="22" width="870" height="878" rx="14" fill="#f7fafc" stroke="#294a6e" stroke-width="2"/>
+  <text x="637" y="68" style="font-weight:bold;font-size:25px">Производственное предприятие</text>
+  <g stroke="#173451" stroke-width="4" fill="none" stroke-linecap="round">
+    <circle cx="90" cy="426" r="18"/>
+    <path d="M90 444V500M58 464H122M65 534L90 500L115 534"/>
+  </g>
+  <text x="90" y="570" style="font-weight:bold">Диспетчер</text>
+  <g>
+    <path d="M122 464L246 135" fill="none" stroke="#6c8197" stroke-width="1.6"/>
+    <ellipse cx="407" cy="135" rx="161" ry="39" fill="#e5f0ff" stroke="#345c90" stroke-width="1.6"/>
+    <text class="id" x="407" y="128">UC1</text>
+    <text x="407" y="151">Завести заказ</text>
+    <path d="M568 135H721" stroke="#22736c" stroke-dasharray="7 5" stroke-width="1.6" marker-end="url(#arrow)"/>
+    <text class="hint" x="645" y="125">«include»</text>
+    <ellipse cx="877" cy="135" rx="154" ry="36" fill="#e0f5ee" stroke="#22736c" stroke-width="1.6"/>
+    <text x="877" y="141">Проверить параметры</text>
+  </g>
+  <g>
+    <path d="M122 464L246 235" fill="none" stroke="#6c8197" stroke-width="1.6"/>
+    <ellipse cx="407" cy="235" rx="161" ry="39" fill="#e5f0ff" stroke="#345c90" stroke-width="1.6"/>
+    <text class="id" x="407" y="228">UC2</text>
+    <text x="407" y="251">Получить план</text>
+    <path d="M568 235H721" stroke="#22736c" stroke-dasharray="7 5" stroke-width="1.6" marker-end="url(#arrow)"/>
+    <text class="hint" x="645" y="225">«include»</text>
+    <ellipse cx="877" cy="235" rx="154" ry="36" fill="#e0f5ee" stroke="#22736c" stroke-width="1.6"/>
+    <text x="877" y="241">Проверить ресурсы</text>
+  </g>
+  <g>
+    <path d="M122 464L246 335" fill="none" stroke="#6c8197" stroke-width="1.6"/>
+    <ellipse cx="407" cy="335" rx="161" ry="39" fill="#e5f0ff" stroke="#345c90" stroke-width="1.6"/>
+    <text class="id" x="407" y="328">UC3</text>
+    <text x="407" y="351">Продвинуть время</text>
+    <path d="M568 335H721" stroke="#22736c" stroke-dasharray="7 5" stroke-width="1.6" marker-end="url(#arrow)"/>
+    <text class="hint" x="645" y="325">«include»</text>
+    <ellipse cx="877" cy="335" rx="154" ry="36" fill="#e0f5ee" stroke="#22736c" stroke-width="1.6"/>
+    <text x="877" y="341">Обработать события</text>
+  </g>
+  <g>
+    <path d="M122 464L246 435" fill="none" stroke="#6c8197" stroke-width="1.6"/>
+    <ellipse cx="407" cy="435" rx="161" ry="39" fill="#e5f0ff" stroke="#345c90" stroke-width="1.6"/>
+    <text class="id" x="407" y="428">UC4</text>
+    <text x="407" y="451">Изменить условия</text>
+    <path d="M568 435H721" stroke="#22736c" stroke-dasharray="7 5" stroke-width="1.6" marker-end="url(#arrow)"/>
+    <text class="hint" x="645" y="425">«include»</text>
+    <ellipse cx="877" cy="435" rx="154" ry="36" fill="#e0f5ee" stroke="#22736c" stroke-width="1.6"/>
+    <text x="877" y="441">Пересчитать план</text>
+  </g>
+  <g>
+    <path d="M122 464L246 535" fill="none" stroke="#6c8197" stroke-width="1.6"/>
+    <ellipse cx="407" cy="535" rx="161" ry="39" fill="#e5f0ff" stroke="#345c90" stroke-width="1.6"/>
+    <text class="id" x="407" y="528">UC5</text>
+    <text x="407" y="551">Провести контроль</text>
+    <path d="M568 535H721" stroke="#22736c" stroke-dasharray="7 5" stroke-width="1.6" marker-end="url(#arrow)"/>
+    <text class="hint" x="645" y="525">«include»</text>
+    <ellipse cx="877" cy="535" rx="154" ry="36" fill="#e0f5ee" stroke="#22736c" stroke-width="1.6"/>
+    <text x="877" y="541">Определить приёмку</text>
+  </g>
+  <g>
+    <path d="M122 464L246 635" fill="none" stroke="#6c8197" stroke-width="1.6"/>
+    <ellipse cx="407" cy="635" rx="161" ry="39" fill="#e5f0ff" stroke="#345c90" stroke-width="1.6"/>
+    <text class="id" x="407" y="628">UC6</text>
+    <text x="407" y="651">Отгрузить продукцию</text>
+    <path d="M568 635H721" stroke="#22736c" stroke-dasharray="7 5" stroke-width="1.6" marker-end="url(#arrow)"/>
+    <text class="hint" x="645" y="625">«include»</text>
+    <ellipse cx="877" cy="635" rx="154" ry="36" fill="#e0f5ee" stroke="#22736c" stroke-width="1.6"/>
+    <text x="877" y="641">Проверить остаток</text>
+  </g>
+  <g>
+    <path d="M122 464L246 735" fill="none" stroke="#6c8197" stroke-width="1.6"/>
+    <ellipse cx="475" cy="735" rx="229" ry="39" fill="#e5f0ff" stroke="#345c90" stroke-width="1.6"/>
+    <text class="id" x="475" y="728">UC7</text>
+    <text x="475" y="751">Изучить отчёт и журнал</text>
+  </g>
+  <g>
+    <path d="M122 464L246 835" fill="none" stroke="#6c8197" stroke-width="1.6"/>
+    <ellipse cx="475" cy="835" rx="229" ry="39" fill="#e5f0ff" stroke="#345c90" stroke-width="1.6"/>
+    <text class="id" x="475" y="828">UC8</text>
+    <text x="475" y="851">Сохранить или загрузить состояние</text>
+  </g>
+  <text class="hint" x="637" y="935">«include» — обязательное действие внутри сценария</text>
+</svg>
