@@ -93,6 +93,19 @@ namespace pe
             const auto products = uniqueIds(state.products);
             const auto equipment = uniqueIds(state.equipment);
             const auto employees = uniqueIds(state.employees);
+            for (const auto& [id, end] : state.downtime.equipmentUntil)
+                if (!equipment.count(id) || end <= state.currentTime)
+                    throw StorageError("Неверный простой станка");
+            for (const auto& [id, end] : state.downtime.employeesUntil)
+                if (!employees.count(id) || end <= state.currentTime)
+                    throw StorageError("Неверный простой сотрудника");
+            for (const auto& machine : state.equipment)
+                if (state.downtime.equipmentUntil.count(machine.id()) && machine.state() != EquipmentState::Busy)
+                    throw StorageError("Простой задан для незанятого станка");
+            for (const auto& worker : state.employees)
+                if (state.downtime.employeesUntil.count(worker.id()) && worker.state() == EmployeeState::Free)
+                    throw StorageError("Простой задан для свободного сотрудника");
+
             std::map<ProductId, std::set<OperationId>> routes;
             for (const auto& product : state.products)
                 for (const auto& step : product.route())
@@ -296,6 +309,8 @@ namespace pe
                     EquipmentState::Idle, EquipmentState::Busy, EquipmentState::Broken});
                 if (status == EquipmentState::Busy) machine.occupy();
                 if (status == EquipmentState::Broken) machine.breakDown();
+                if (item.contains("availableFrom"))
+                    state.downtime.equipmentUntil[machine.id()] = number<SimTime>(item, "availableFrom");
             }
             for (const auto& item : array(root, "employees"))
             {
@@ -305,6 +320,8 @@ namespace pe
                     EmployeeState::Free, EmployeeState::Busy, EmployeeState::Absent});
                 if (status == EmployeeState::Busy) employee.occupy();
                 if (status == EmployeeState::Absent) employee.markAbsent();
+                if (item.contains("availableFrom"))
+                    state.downtime.employeesUntil[employee.id()] = number<SimTime>(item, "availableFrom");
             }
             return state;
         }
@@ -319,11 +336,21 @@ namespace pe
             for (const auto& product : state.products)
                 root["products"].push_back(writeProduct(product));
             for (const auto& machine : state.equipment)
+            {
                 root["equipment"].push_back({{"id", machine.id()}, {"type", enumName(machine.type())},
                                              {"state", enumName(machine.state())}});
+                const auto& until = state.downtime.equipmentUntil;
+                if (until.count(machine.id()))
+                    root["equipment"].back()["availableFrom"] = until.at(machine.id());
+            }
             for (const auto& employee : state.employees)
+            {
                 root["employees"].push_back({{"id", employee.id()}, {"fio", employee.fio()},
                     {"qualification", enumName(employee.qualification())}, {"state", enumName(employee.state())}});
+                const auto& until = state.downtime.employeesUntil;
+                if (until.count(employee.id()))
+                    root["employees"].back()["availableFrom"] = until.at(employee.id());
+            }
             return root;
         }
         // Отдельная папка рядом с файлом исключает перезапись чужого временного файла.

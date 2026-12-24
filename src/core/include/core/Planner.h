@@ -1,11 +1,17 @@
 #pragma once
 
 #include "core/Order.h"
+#include "core/ResourceDowntime.h"
 #include <map>
 #include <vector>
 
 namespace pe
 {
+    class Warehouse;
+    class Product;
+    class Equipment;
+    class Employee;
+
     using MaterialAmounts = std::map<MaterialId, Quantity>;
 
     // Склад сообщает свободное количество без уже выданного сырья.
@@ -84,6 +90,20 @@ namespace pe
     class Planner
     {
     public:
+        // Построить маршруты по каталогу и заменить резервы переданных заказов.
+        // Передавать всю очередь, включая начатые и только что отменённые заказы.
+        // Занятость планом учитывается по операциям. Busy означает внешнюю занятость.
+        // При ошибке заказы и склад сохраняют состояние на момент вызова.
+        ProductionPlan buildPlan(SimTime now, std::vector<Order>& orders,
+                                 const std::vector<Product>& products, Warehouse& warehouse,
+                                 const std::vector<Equipment>& equipment,
+                                 const std::vector<Employee>& employees,
+                                 const ResourceDowntime& downtime = {}) const;
+
+        // Списать полный резерв со склада и запустить партию в назначенную минуту.
+        void startProduction(SimTime now, Order& order, const Product& product,
+                             Warehouse& warehouse) const;
+
         // Вызывать в момент события с актуальными остатками и доступностью ресурсов.
         // Для начатых партий сохраняется выполненная работа. Маршрут до конца партии
         // должен оставаться тем же. Сначала приоритет, затем ближайший срок и очередь.

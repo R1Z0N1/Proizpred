@@ -1,5 +1,7 @@
 #include "core/Planner.h"
 #include "core/Exceptions.h"
+#include "core/Product.h"
+#include "core/Warehouse.h"
 #include <algorithm>
 #include <limits>
 #include <queue>
@@ -242,6 +244,28 @@ namespace pe
             }
             return best;
         }
+    }
+
+    void Planner::startProduction(SimTime now, Order& order, const Product& product,
+                                  Warehouse& warehouse) const
+    {
+        if (order.product() != product.id())
+            throw InvalidArgumentError("Изделие не соответствует заказу");
+
+        Order started = order;
+        started.startProduction(now);
+        const auto required = materialsFor(product.specification(), order.quantity());
+        Warehouse issued = warehouse;
+        for (const auto& [id, quantity] : required)
+            issued.consumeReservedMaterial(id, order.id(), quantity);
+
+        // Изменившаяся спецификация не должна оставить лишний резерв после запуска.
+        for (const auto& item : issued.materials())
+            if (item.second.reservedFor(order.id()) != 0)
+                throw InvalidOrderStateError("Резерв не соответствует спецификации заказа");
+
+        warehouse = std::move(issued);
+        order = std::move(started);
     }
 
     ProductionPlan Planner::buildPlan(SimTime now, std::vector<Order>& orders,

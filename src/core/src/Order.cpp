@@ -120,6 +120,8 @@ namespace pe
 
     void Order::finishProduction(SimTime now)
     {
+        if (status_ == OrderStatus::InProduction && now < lastProgressTime_)
+            throw InvalidArgumentError("Время завершения раньше последнего пересчёта");
         if (status_ != OrderStatus::InProduction || !slot_ || now < slot_->finish)
             throw InvalidOrderStateError("Производство ещё не завершено");
         status_ = OrderStatus::QualityCheck;
