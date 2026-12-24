@@ -3,6 +3,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <fstream>
 #include <initializer_list>
 #include <limits>
@@ -99,6 +100,22 @@ namespace pe
             return ids;
         }
 
+        // Для каждого ресурса сортируем интервалы [начало, конец) независимо
+        // от порядка заказов в файле. Соседние операции могут иметь общую границу.
+        using Calendar = std::map<Id, std::vector<std::pair<SimTime, SimTime>>>;
+
+        void checkCalendar(Calendar& calendar, const char* resource)
+        {
+            for (auto& [id, slots] : calendar)
+            {
+                std::sort(slots.begin(), slots.end());
+                for (std::size_t i = 1; i < slots.size(); ++i)
+                    if (slots[i].first < slots[i - 1].second)
+                        throw StorageError(std::string("Пересечение операций: ") + resource +
+                                           " №" + std::to_string(id));
+            }
+        }
+
         void validate(const EnterpriseSnapshot& state)
         {
             if (state.currentTime < 0)
@@ -121,9 +138,19 @@ namespace pe
                     throw StorageError("Простой задан для свободного сотрудника");
 
             std::map<ProductId, std::set<OperationId>> routes;
+            std::map<ProductId, const Product*> catalog;
             for (const auto& product : state.products)
+            {
+                catalog.emplace(product.id(), &product);
                 for (const auto& step : product.route())
                     routes[product.id()].insert(step.id());
+            }
+
+            Calendar machines, workers;
+            std::map<OrderId, MaterialAmounts> reservations;
+            for (const auto& [id, material] : state.warehouse.materials())
+                for (const auto& [order, amount] : material.reservations())
+                    reservations[order].emplace(id, amount);
 
             std::set<OrderId> orders;
             for (const auto& order : state.orders)
@@ -140,6 +167,18 @@ namespace pe
                 // В старых снимках справочников нет.
                 if (!products.empty() && !products.count(order.product))
                     throw StorageError("Неизвестное изделие в заказе");
+                if (!catalog.empty() &&
+                    (order.status == OrderStatus::New || order.status == OrderStatus::Planned))
+                {
+                    const auto& product = *catalog.at(order.product);
+                    const auto start = order.slot ? order.slot->start
+                                                  : std::max(state.currentTime, order.earliestStart);
+                    product.earliestFinish(order.quantity, start);
+                    const auto required = product.batchMaterials(order.quantity);
+                    // Старые смены могут содержать предварительный резерв для New.
+                    if (order.status == OrderStatus::Planned && reservations[order.id] != required)
+                        throw StorageError("Резерв сырья не соответствует заказу №" + std::to_string(order.id));
+                }
                 if (order.lastProgressTime > state.currentTime)
                     throw StorageError("Время пересчёта позже времени предприятия");
                 for (const auto& op : order.operations)
@@ -148,8 +187,12 @@ namespace pe
                         throw StorageError("Неизвестный ресурс в операции");
                     if (!products.empty() && !routes[order.product].count(op.operation))
                         throw StorageError("Операция отсутствует в маршруте изделия");
+                    machines[op.equipment].emplace_back(op.slot.start, op.slot.finish);
+                    workers[op.employee].emplace_back(op.slot.start, op.slot.finish);
                 }
             }
+            checkCalendar(machines, "станок");
+            checkCalendar(workers, "сотрудник");
             for (const auto& [id, amounts] : state.shortages)
             {
                 if (!orders.count(id) || amounts.empty() || state.blocked.count(id))
@@ -168,10 +211,9 @@ namespace pe
                     (event.equipment && !equipment.count(*event.equipment)))
                     throw StorageError("Некорректное событие журнала смены");
             }
-            for (const auto& [id, material] : state.warehouse.materials())
-                for (const auto& reservation : material.reservations())
-                    if (!orders.count(reservation.first))
-                        throw StorageError("Резерв для неизвестного заказа");
+            for (const auto& reservation : reservations)
+                if (!orders.count(reservation.first))
+                    throw StorageError("Резерв для неизвестного заказа");
             for (const auto& stock : state.warehouse.products())
                 if (!products.count(stock.first))
                     throw StorageError("Неизвестное изделие на складе");

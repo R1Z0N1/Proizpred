@@ -153,6 +153,9 @@ namespace pe
                                     std::optional<SimTime> deadline)
     {
         const auto& item = findById(products_, product, "Вид продукции");
+        // Невычислимая партия сорвала бы пересчёт всей очереди, даже при отмене другого заказа.
+        item.earliestFinish(quantity, currentTime_);
+        item.batchMaterials(quantity);
         OrderId last = 0;
         for (const auto& order : orders_)
             last = std::max(last, order.id());

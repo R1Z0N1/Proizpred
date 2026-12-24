@@ -254,7 +254,7 @@ namespace pe
 
         Order started = order;
         started.startProduction(now);
-        const auto required = materialsFor(product.specification(), order.quantity());
+        const auto required = product.batchMaterials(order.quantity());
         Warehouse issued = warehouse;
         for (const auto& [id, quantity] : required)
             issued.consumeReservedMaterial(id, order.id(), quantity);

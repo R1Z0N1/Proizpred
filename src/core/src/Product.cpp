@@ -1,7 +1,6 @@
 #include "core/Product.h"
 #include "core/Exceptions.h"
 #include <limits>
-#include <limits>
 
 namespace pe
 {
@@ -33,6 +32,20 @@ Quantity Product::materialRequired(MaterialId materialId, Quantity productQty) c
     if (productQty > 0 && it->second > std::numeric_limits<Quantity>::max() / productQty)
         throw InvalidArgumentError("Слишком большая потребность в сырье");
     return it->second * productQty;
+}
+
+std::map<MaterialId, Quantity> Product::batchMaterials(Quantity quantity) const
+{
+    if (quantity <= 0)
+        throw InvalidArgumentError("Количество изделий должно быть положительным");
+    std::map<MaterialId, Quantity> result;
+    for (const auto& [id, norm] : spec_)
+    {
+        if (norm <= 0)
+            throw InvalidArgumentError("Норма расхода сырья должна быть положительной");
+        result.emplace(id, materialRequired(id, quantity));
+    }
+    return result;
 }
 
 SimTime Product::earliestFinish(Quantity quantity, SimTime start) const
