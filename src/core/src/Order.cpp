@@ -26,7 +26,7 @@ namespace pe
     OrderSnapshot Order::snapshot() const
     {
         return {id_, product_, quantity_, priority_, status_, earliestStart_, slot_,
-                deadline_, operations_, lastProgressTime_};
+                deadline_, operations_, lastProgressTime_, quality_};
     }
 
     Order Order::fromSnapshot(const OrderSnapshot& state)
@@ -36,7 +36,20 @@ namespace pe
             state.status < OrderStatus::New || state.status > OrderStatus::Cancelled)
             throw InvalidArgumentError("Некорректное состояние заказа");
 
-        const bool unplanned = state.status == OrderStatus::New || state.status == OrderStatus::Cancelled;
+        const bool accepted = state.status == OrderStatus::InStock || state.status == OrderStatus::Shipped;
+        const bool rejected = state.status == OrderStatus::Cancelled && state.quality.has_value();
+        if (state.quality)
+        {
+            const auto expected = QualityControl::inspect(state.quantity, state.quality->defective);
+            if (state.quality->accepted != expected.accepted || state.quality->scrapped != expected.scrapped ||
+                (expected.rejected() ? !rejected : !accepted))
+                throw InvalidArgumentError("Результат контроля не соответствует заказу");
+        }
+        else if (accepted)
+            throw InvalidArgumentError("Нет результата контроля принятой партии");
+
+        const bool unplanned = state.status == OrderStatus::New ||
+                               (state.status == OrderStatus::Cancelled && !rejected);
         // При поломке у начатой партии может не быть известного времени окончания.
         if ((unplanned && (state.slot || !state.operations.empty())) ||
             (!unplanned && state.status != OrderStatus::InProduction && !state.slot))
@@ -60,6 +73,7 @@ namespace pe
         order.slot_ = state.slot;
         order.operations_ = state.operations;
         order.lastProgressTime_ = state.lastProgressTime;
+        order.quality_ = state.quality;
         return order;
     }
 
@@ -111,11 +125,19 @@ namespace pe
         status_ = OrderStatus::QualityCheck;
     }
 
-    void Order::acceptIntoStock()
+    QualityResult Order::checkQuality(Quantity defective)
     {
         if (status_ != OrderStatus::QualityCheck)
-            throw InvalidOrderStateError("Партия должна пройти контроль качества");
-        status_ = OrderStatus::InStock;
+            throw InvalidOrderStateError("Партия не ожидает контроля качества");
+        const auto result = QualityControl::inspect(quantity_, defective);
+        quality_ = result;
+        status_ = result.rejected() ? OrderStatus::Cancelled : OrderStatus::InStock;
+        return result;
+    }
+
+    void Order::acceptIntoStock()
+    {
+        checkQuality(0);
     }
 
     void Order::ship()

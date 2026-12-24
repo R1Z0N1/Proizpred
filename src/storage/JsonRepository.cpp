@@ -17,7 +17,7 @@ namespace pe
     {
         namespace fs = std::filesystem;
         using Json = nlohmann::json;
-        constexpr int version = 2;
+        constexpr int version = 3;
 
         template<class T>
         T number(const Json& object, const char* key)
@@ -143,6 +143,18 @@ namespace pe
                 OrderStatus::QualityCheck, OrderStatus::InStock, OrderStatus::Shipped,
                 OrderStatus::Cancelled});
             order.earliestStart = number<SimTime>(item, "earliestStart");
+            if (format >= 3)
+            {
+                const auto& quality = item.at("quality");
+                if (!quality.is_null())
+                    order.quality = QualityResult{number<Quantity>(quality, "defective"),
+                        number<Quantity>(quality, "accepted"), number<Quantity>(quality, "scrapped")};
+            }
+            else if (order.status == OrderStatus::InStock || order.status == OrderStatus::Shipped)
+            {
+                // До версии 3 на склад принималась только целая партия.
+                order.quality = QualityControl::inspect(order.quantity, 0);
+            }
             if (!item.at("slot").is_null())
                 order.slot = readSlot(item.at("slot"));
             if (format == 1)
@@ -164,6 +176,10 @@ namespace pe
 
         Json writeOrder(const OrderSnapshot& order)
         {
+            Json quality = nullptr;
+            if (order.quality)
+                quality = {{"defective", order.quality->defective}, {"accepted", order.quality->accepted},
+                           {"scrapped", order.quality->scrapped}};
             Json operations = Json::array();
             for (const auto& op : order.operations)
                 operations.push_back({{"operation", op.operation}, {"equipment", op.equipment},
@@ -174,7 +190,8 @@ namespace pe
                 {"earliestStart", order.earliestStart},
                 {"slot", order.slot ? writeSlot(*order.slot) : Json(nullptr)},
                 {"deadline", order.deadline ? Json(*order.deadline) : Json(nullptr)},
-                {"lastProgressTime", order.lastProgressTime}, {"operations", std::move(operations)}
+                {"lastProgressTime", order.lastProgressTime}, {"operations", std::move(operations)},
+                {"quality", std::move(quality)}
             };
         }
 
@@ -259,7 +276,7 @@ namespace pe
         EnterpriseSnapshot decode(const Json& root)
         {
             const auto format = number<int>(root, "version");
-            if (format != 1 && format != version)
+            if (format < 1 || format > version)
                 throw StorageError("Неподдерживаемая версия файла");
             EnterpriseSnapshot state;
             state.currentTime = number<SimTime>(root, "currentTime");
