@@ -286,4 +286,79 @@ namespace
         std::ofstream(file) << R"({"version":99,"currentTime":0,"orders":[]})";
         EXPECT_THROW(JsonRepository(file).load(), StorageError);
     }
+
+    TEST_F(RepositoryTest, ShipsOnlyAcceptedUnitsAfterReload)
+    {
+        JsonRepository repo(file);
+        EnterpriseSnapshot state;
+        state.currentTime = 50;
+        state.products.emplace_back(101, "Втулка");
+        auto batch = Order::fromSnapshot({1, 101, 50, Priority::Normal, OrderStatus::QualityCheck,
+                                          0, ProductionSlot{0, 50}});
+        const auto decision = batch.checkQuality(1);
+        state.warehouse.receiveProduct(batch.product(), decision.accepted);
+        state.orders.push_back(batch.snapshot());
+        repo.save(state);
+
+        auto loaded = repo.load();
+        auto restored = Order::fromSnapshot(loaded.orders.at(0));
+        ASSERT_TRUE(restored.quality());
+        EXPECT_EQ(restored.quality()->defective, 1);
+        EXPECT_EQ(restored.quality()->scrapped, 1);
+        EXPECT_EQ(restored.quality()->accepted, 49);
+        EXPECT_EQ(loaded.warehouse.productStock(101), 49);
+        loaded.warehouse.shipProduct(101, restored.quality()->accepted);
+        restored.ship();
+        loaded.orders.front() = restored.snapshot();
+        repo.save(loaded);
+        const auto shipped = repo.load();
+        EXPECT_EQ(shipped.warehouse.productStock(101), 0);
+        EXPECT_EQ(shipped.orders.at(0).status, OrderStatus::Shipped);
+        ASSERT_TRUE(shipped.orders.at(0).quality);
+        EXPECT_EQ(shipped.orders.at(0).quality->accepted, 49);
+    }
+
+    TEST_F(RepositoryTest, RejectionIsDistinctFromCancellation)
+    {
+        JsonRepository repo(file);
+        auto failed = Order::fromSnapshot({1, 101, 50, Priority::Normal, OrderStatus::QualityCheck,
+                                           0, ProductionSlot{0, 50}});
+        failed.checkQuality(2);
+        Order cancelled(2, 101, 50, Priority::Low);
+        cancelled.cancel();
+        repo.save({50, {failed.snapshot(), cancelled.snapshot()}});
+        auto loaded = repo.load();
+        ASSERT_TRUE(loaded.orders.at(0).quality);
+        EXPECT_EQ(loaded.orders.at(0).quality->scrapped, 50);
+        EXPECT_EQ(loaded.orders.at(0).quality->defective, 2);
+        EXPECT_FALSE(loaded.orders.at(1).quality);
+        loaded.orders.front().quality->accepted = 48;
+        EXPECT_THROW(repo.save(loaded), StorageError);
+        EXPECT_TRUE(repo.load().orders.at(0).quality->rejected());
+    }
+
+    TEST_F(RepositoryTest, LegacyStockIsWholeButVersionThreeRequiresDecision)
+    {
+        JsonRepository repo(file);
+        std::ofstream(file) << R"({
+            "version":1,"currentTime":12,"orders":[
+                {"id":1,"product":9,"quantity":3,"priority":"Normal","status":"InStock",
+                 "earliestStart":0,"slot":{"start":4,"finish":10}}
+            ]})";
+        auto state = repo.load();
+        ASSERT_TRUE(state.orders.at(0).quality);
+        EXPECT_EQ(state.orders.front().quality->accepted, 3);
+        EXPECT_EQ(state.orders.front().quality->defective, 0);
+        repo.save(state);
+        state.orders.front().quality.reset();
+        EXPECT_THROW(repo.save(state), StorageError);
+        std::ifstream input(file);
+        std::string contents((std::istreambuf_iterator<char>(input)), {});
+        input.close();
+        const auto pos = contents.find("\"accepted\": 3");
+        ASSERT_NE(pos, std::string::npos);
+        contents.replace(pos, 13, "\"accepted\": 2");
+        std::ofstream(file) << contents;
+        EXPECT_THROW(repo.load(), StorageError);
+    }
 }

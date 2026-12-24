@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/Types.h"
+#include "core/QualityControl.h"
 #include <optional>
 #include <vector>
 
@@ -35,6 +36,7 @@ namespace pe
         std::optional<SimTime> deadline = std::nullopt;
         std::vector<PlannedOperation> operations{};
         SimTime lastProgressTime = 0;
+        std::optional<QualityResult> quality = std::nullopt;
     };
 
     class Order
@@ -71,7 +73,11 @@ namespace pe
         void startProduction(SimTime now);
         // Передать партию на контроль после окончания всех операций.
         void finishProduction(SimTime now);
-        // Принять проверенную партию на склад.
+        // Зафиксировать контроль один раз. На склад передаётся только accepted.
+        QualityResult checkQuality(Quantity defective);
+        // Отличает полную выбраковку от отмены до запуска.
+        const std::optional<QualityResult>& quality() const noexcept { return quality_; }
+        // Принять партию без брака.
         void acceptIntoStock();
         // Отгрузить готовую партию со склада.
         void ship();
@@ -93,5 +99,6 @@ namespace pe
         std::optional<ProductionSlot> slot_;
         std::vector<PlannedOperation> operations_;
         SimTime lastProgressTime_ = 0;
+        std::optional<QualityResult> quality_;
     };
 }
