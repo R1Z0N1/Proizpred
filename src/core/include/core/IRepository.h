@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/Employee.h"
+#include "core/EventLog.h"
 #include "core/Equipment.h"
 #include "core/Order.h"
 #include "core/Product.h"
@@ -25,6 +26,7 @@ namespace pe
         ResourceDowntime downtime{};
         std::map<OrderId, MaterialAmounts> shortages{};
         std::map<OrderId, ResourceShortage> blocked{};
+        EventLog journal{};
     };
 
     class IRepository

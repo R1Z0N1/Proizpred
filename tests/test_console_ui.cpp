@@ -286,6 +286,44 @@ namespace
         EXPECT_EQ(0, state.warehouse.productStock(101));
     }
 
+    TEST_F(ConsoleUiTest, ImpossibleDeadlineCanBeCorrectedWithoutReenteringOrder)
+    {
+        const auto text = run("1\n2\n101\n100\n3\n100\n300\n0\n0\n1\n");
+        EXPECT_NE(text.find("Минимум на партию: 300 мин"), std::string::npos);
+        EXPECT_NE(text.find("Минимальная просрочка: 200 мин"), std::string::npos);
+        const auto state = plant.snapshot();
+        ASSERT_EQ(state.orders.size(), 4u);
+        EXPECT_EQ(state.orders.back().deadline, 300);
+        EXPECT_EQ(plant.events().size(), 1u);
+    }
+
+    TEST_F(ConsoleUiTest, DeadlineIsAbsoluteAndCanBeExplicitlyKept)
+    {
+        plant.advance(40);
+        const auto text = run("1\n2\n101\n100\n3\n300\n!\n0\n0\n1\n");
+        EXPECT_NE(text.find("готова на минуте 340"), std::string::npos);
+        EXPECT_NE(text.find("Минимальная просрочка: 40 мин"), std::string::npos);
+        EXPECT_EQ(plant.snapshot().orders.at(3).deadline, 300);
+    }
+
+    TEST_F(ConsoleUiTest, ExactOrEmptyDeadlineDoesNotWarn)
+    {
+        const auto text = run("1\n2\n101\n100\n2\n300\n2\n101\n100\n2\n\n0\n0\n1\n");
+        EXPECT_EQ(text.find("Предупреждение"), std::string::npos);
+        const auto state = plant.snapshot();
+        EXPECT_EQ(state.orders.at(3).deadline, 300);
+        EXPECT_FALSE(state.orders.at(4).deadline);
+    }
+
+    TEST_F(ConsoleUiTest, WarningAllowsCancellationOrRemovingDeadline)
+    {
+        run("1\n2\n101\n100\n3\n100\n/\n0\n0\n");
+        EXPECT_EQ(plant.snapshot().orders.size(), 3u);
+        EXPECT_TRUE(plant.events().empty());
+        run("1\n2\n101\n100\n3\n100\n\n0\n0\n1\n");
+        EXPECT_FALSE(plant.snapshot().orders.at(3).deadline);
+    }
+
     TEST_F(ConsoleUiTest, MalformedNumbersAndUnknownIdsReturnToCommandPrompt)
     {
         const auto text = run("\nabc\n1\n33\n3\n-1\n3\n4294967296\n4\n2.5\n4\n12x\n"
@@ -380,7 +418,8 @@ namespace
         const auto restored = run("3\n2\n" + name + "1\n0\n");
         EXPECT_NE(std::string::npos, restored.find("Загружено"));
         EXPECT_EQ(40, plant.currentTime());
-        EXPECT_TRUE(plant.events().empty());
+        EXPECT_FALSE(plant.events().empty());
+        EXPECT_EQ(plant.events().size(), JsonRepository(file).load().journal.entries().size());
         const auto saved = run("4\n2\nОлово\nг\n25\n0\n0\n2\n" + name + "1\n");
         EXPECT_NE(std::string::npos, saved.find("Сохранено в"));
         EXPECT_EQ(25, JsonRepository(file).load().warehouse.availableMaterial(21));

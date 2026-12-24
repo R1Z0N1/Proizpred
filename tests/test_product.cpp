@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <limits>
 #include "core/Product.h"
 #include "core/Exceptions.h"
 
@@ -46,4 +47,18 @@ TEST(Product, NegativePerUnitThrows)
 {
     pe::Product p{1, "Болт"};
     EXPECT_THROW(p.addMaterial(100, -1), pe::InvalidArgumentError);
+}
+
+TEST(Product, EarliestFinishIncludesStartAndEveryStep)
+{
+    pe::Product item(101, "Втулка");
+    EXPECT_THROW(item.earliestFinish(1, 0), pe::InvalidArgumentError);
+    item.addOperation({1, "Точение", 2, pe::EquipmentType::Lathe, pe::Qualification::Worker});
+    item.addOperation({2, "Фрезерование", 1, pe::EquipmentType::Mill, pe::Qualification::Master});
+    EXPECT_EQ(item.earliestFinish(100, 40), 340);
+    EXPECT_THROW(item.earliestFinish(0, 0), pe::InvalidArgumentError);
+    const auto limit = std::numeric_limits<pe::SimTime>::max();
+    EXPECT_EQ(item.earliestFinish(1, limit - 3), limit);
+    EXPECT_THROW(item.earliestFinish(1, limit - 2), pe::InvalidArgumentError);
+    EXPECT_THROW(item.earliestFinish(limit, 0), pe::InvalidArgumentError);
 }
