@@ -55,6 +55,39 @@ namespace
         EXPECT_TRUE(plant.events().empty());
     }
 
+    TEST_F(ConsoleUiTest, UnknownProductRetriesBeforeAskingForQuantity)
+    {
+        const auto text = run("1\n2\n1\n\nabc\n102\n2\n3\n\n0\n0\n1\n");
+        EXPECT_NE(text.find("№102  Ось"), std::string::npos);
+        const auto error = text.find("Вид продукции №1 не найден");
+        ASSERT_NE(error, std::string::npos);
+        EXPECT_LT(text.find("Номер изделия", error), text.find("Количество изделий"));
+        const auto state = plant.snapshot();
+        ASSERT_EQ(state.orders.size(), 4u);
+        EXPECT_EQ(state.orders.back().product, 102u);
+        EXPECT_EQ(state.orders.back().quantity, 2);
+    }
+
+    TEST_F(ConsoleUiTest, InvalidProductCanBeCancelledBackToProduction)
+    {
+        const auto text = run("1\n2\n999\n/\n0\n0\n");
+        EXPECT_EQ(text.find("Количество изделий"), std::string::npos);
+        EXPECT_NE(text.find("1. Отчёт и план"), text.rfind("1. Отчёт и план"));
+        EXPECT_TRUE(plant.events().empty());
+        EXPECT_EQ(plant.snapshot().orders.size(), 3u);
+    }
+
+    TEST_F(ConsoleUiTest, EmptyCatalogExplainsSetupAndRedisplaysProduction)
+    {
+        plant = Enterprise{};
+        const auto text = run("1\n2\n0\n0\n");
+        const auto error = text.find("Каталог изделий пуст");
+        ASSERT_NE(error, std::string::npos);
+        EXPECT_NE(text.find("1. Отчёт и план", error), std::string::npos);
+        EXPECT_EQ(text.find("Номер изделия"), std::string::npos);
+        EXPECT_EQ(text.find("не сохранено"), std::string::npos);
+    }
+
     TEST_F(ConsoleUiTest, CreateEnterpriseWithoutFileAndShipFirstBatch)
     {
         plant = Enterprise{};

@@ -354,7 +354,33 @@ namespace pe
             return;
         case 2:
         {
-            const auto product = number<ProductId>(line("Номер изделия"));
+            const auto& products = enterprise_.snapshot().products;
+            if (products.empty())
+                throw InvalidArgumentError("Каталог изделий пуст. В главном меню выберите 3 (Данные), "
+                                           "затем 2 (Открыть JSON) или 5 (Новое предприятие).");
+
+            out_ << "Доступные изделия:\n";
+            for (const auto& item : products)
+                out_ << "  №" << item.id() << "  " << item.name() << '\n';
+
+            ProductId product{};
+            for (;;)
+            {
+                const auto input = line("Номер изделия (/ отмена)");
+                try
+                {
+                    product = number<ProductId>(input);
+                }
+                catch (const InvalidArgumentError& error)
+                {
+                    out_ << error.what() << '\n';
+                    continue;
+                }
+                if (std::any_of(products.begin(), products.end(),
+                                [product](const auto& item) { return item.id() == product; }))
+                    break;
+                out_ << "Вид продукции №" << product << " не найден. Выберите номер из списка.\n";
+            }
             const auto quantity = number<Quantity>(line("Количество изделий"));
             const auto level = priority();
             const auto deadline = optionalNumber<SimTime>(line("Срок готовности (Enter без срока)"));
@@ -519,8 +545,16 @@ namespace pe
                     dirty_ = true;
             }
             catch (const EndOfInput&) { return; }
-            catch (const CancelInput&) { out_ << "Команда отменена.\n"; }
-            catch (const EnterpriseError& error) { out_ << "Ошибка. " << error.what() << '\n'; }
+            catch (const CancelInput&)
+            {
+                out_ << "Команда отменена.\n";
+                showMenu(out_, section);
+            }
+            catch (const EnterpriseError& error)
+            {
+                out_ << "Ошибка. " << error.what() << '\n';
+                showMenu(out_, section);
+            }
             catch (const std::filesystem::filesystem_error& error)
             {
                 out_ << "Ошибка доступа к файлу. " << error.what() << '\n';
