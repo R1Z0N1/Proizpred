@@ -23,6 +23,46 @@ namespace pe
         validatePriority(priority);
     }
 
+    OrderSnapshot Order::snapshot() const
+    {
+        return {id_, product_, quantity_, priority_, status_, earliestStart_, slot_,
+                deadline_, operations_, lastProgressTime_};
+    }
+
+    Order Order::fromSnapshot(const OrderSnapshot& state)
+    {
+        Order order(state.id, state.product, state.quantity, state.priority, state.deadline);
+        if (state.earliestStart < 0 || state.lastProgressTime < 0 ||
+            state.status < OrderStatus::New || state.status > OrderStatus::Cancelled)
+            throw InvalidArgumentError("Некорректное состояние заказа");
+
+        const bool unplanned = state.status == OrderStatus::New || state.status == OrderStatus::Cancelled;
+        // При поломке у начатой партии может не быть известного времени окончания.
+        if ((unplanned && (state.slot || !state.operations.empty())) ||
+            (!unplanned && state.status != OrderStatus::InProduction && !state.slot))
+            throw InvalidArgumentError("Интервал не соответствует статусу заказа");
+        if (state.slot && (state.slot->start < state.earliestStart || state.slot->finish <= state.slot->start))
+            throw InvalidArgumentError("Некорректный интервал производства");
+
+        SimTime previous = state.earliestStart;
+        for (const auto& op : state.operations)
+        {
+            if (op.order != state.id || op.slot.start < previous || op.slot.finish <= op.slot.start)
+                throw InvalidArgumentError("Некорректная последовательность операций");
+            previous = op.slot.finish;
+        }
+        if (state.slot && !state.operations.empty() &&
+            (state.operations.front().slot.start != state.slot->start || previous != state.slot->finish))
+            throw InvalidArgumentError("Операции не совпадают с интервалом заказа");
+
+        order.status_ = state.status;
+        order.earliestStart_ = state.earliestStart;
+        order.slot_ = state.slot;
+        order.operations_ = state.operations;
+        order.lastProgressTime_ = state.lastProgressTime;
+        return order;
+    }
+
     void Order::requirePending() const
     {
         if (status_ != OrderStatus::New && status_ != OrderStatus::Planned)

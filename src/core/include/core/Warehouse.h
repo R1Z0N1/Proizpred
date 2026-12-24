@@ -21,6 +21,10 @@ void receiveProduct(ProductId product_id, Quantity amount);
 Quantity productStock(ProductId product_id) const;
 void shipProduct(ProductId product_id, Quantity amount);
 
+// Содержимое склада для чтения без изменения остатков.
+const auto& materials() const noexcept { return materials_; }
+const auto& products() const noexcept { return products_; }
+
 private:
 const Material& findMaterial(MaterialId material_id) const;
 Material& findMaterial(MaterialId material_id);

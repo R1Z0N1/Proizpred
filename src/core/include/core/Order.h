@@ -23,12 +23,32 @@ namespace pe
         ProductionSlot slot;
     };
 
+    struct OrderSnapshot
+    {
+        OrderId id;
+        ProductId product;
+        Quantity quantity;
+        Priority priority;
+        OrderStatus status;
+        SimTime earliestStart = 0;
+        std::optional<ProductionSlot> slot = std::nullopt;
+        std::optional<SimTime> deadline = std::nullopt;
+        std::vector<PlannedOperation> operations{};
+        SimTime lastProgressTime = 0;
+    };
+
     class Order
     {
     public:
         // Срок готовности задаётся в минутах симуляции и не меняется при переносе запуска.
         Order(OrderId id, ProductId product, Quantity quantity, Priority priority,
               std::optional<SimTime> deadline = std::nullopt);
+
+        // Копирует состояние, включая выполненные части операций.
+        OrderSnapshot snapshot() const;
+
+        // Восстанавливает заказ после проверки согласованности плана.
+        static Order fromSnapshot(const OrderSnapshot& state);
 
         OrderId id() const noexcept { return id_; }
         ProductId product() const noexcept { return product_; }

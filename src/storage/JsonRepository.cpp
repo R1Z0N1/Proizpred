@@ -6,6 +6,7 @@
 #include <fstream>
 #include <initializer_list>
 #include <limits>
+#include <map>
 #include <set>
 #include <string>
 #include <utility>
@@ -16,7 +17,7 @@ namespace pe
     {
         namespace fs = std::filesystem;
         using Json = nlohmann::json;
-        constexpr int version = 1;
+        constexpr int version = 2;
 
         template<class T>
         T number(const Json& object, const char* key)
@@ -40,74 +41,274 @@ namespace pe
             throw StorageError("Неизвестное значение перечисления: " + name);
         }
 
+        template<class T>
+        std::string_view enumName(T value)
+        {
+            const auto name = toString(value);
+            if (name == "Unknown")
+                throw StorageError("Недопустимое значение перечисления");
+            return name;
+        }
+
+        ProductionSlot readSlot(const Json& slot)
+        {
+            return {number<SimTime>(slot, "start"), number<SimTime>(slot, "finish")};
+        }
+
+        Json writeSlot(ProductionSlot slot)
+        {
+            return {{"start", slot.start}, {"finish", slot.finish}};
+        }
+
+        EquipmentType equipmentType(const Json& value)
+        {
+            return readEnum(value, {EquipmentType::Lathe, EquipmentType::Mill, EquipmentType::Press});
+        }
+
+        Qualification qualification(const Json& value)
+        {
+            return readEnum(value, {Qualification::Apprentice, Qualification::Worker, Qualification::Master});
+        }
+
+        const Json::array_t& array(const Json& object, const char* key)
+        {
+            return object.at(key).get_ref<const Json::array_t&>();
+        }
+
+        template<class Collection>
+        std::set<Id> uniqueIds(const Collection& objects)
+        {
+            std::set<Id> ids;
+            for (const auto& object : objects)
+                if (!ids.insert(object.id()).second)
+                    throw StorageError("Повторяется идентификатор объекта");
+            return ids;
+        }
+
         void validate(const EnterpriseSnapshot& state)
         {
             if (state.currentTime < 0)
                 throw StorageError("Отрицательное время предприятия");
 
-            std::set<OrderId> ids;
+            const auto products = uniqueIds(state.products);
+            const auto equipment = uniqueIds(state.equipment);
+            const auto employees = uniqueIds(state.employees);
+            std::map<ProductId, std::set<OperationId>> routes;
+            for (const auto& product : state.products)
+                for (const auto& step : product.route())
+                    routes[product.id()].insert(step.id());
+
+            std::set<OrderId> orders;
             for (const auto& order : state.orders)
             {
-                if (!ids.insert(order.id).second)
+                if (!orders.insert(order.id).second)
                     throw StorageError("Повторяется номер заказа");
-                if (order.quantity <= 0 || order.earliestStart < 0 ||
-                    toString(order.priority) == "Unknown" || toString(order.status) == "Unknown")
-                    throw StorageError("Некорректные данные заказа");
-                if (order.slot && (order.slot->start < order.earliestStart ||
-                                   order.slot->finish <= order.slot->start))
-                    throw StorageError("Некорректный интервал производства");
-                if ((order.status == OrderStatus::Planned || order.status == OrderStatus::InProduction)
-                    && !order.slot)
-                    throw StorageError("Нет интервала производства");
+                Order::fromSnapshot(order);
+                // В старых снимках справочников нет.
+                if (!products.empty() && !products.count(order.product))
+                    throw StorageError("Неизвестное изделие в заказе");
+                if (order.lastProgressTime > state.currentTime)
+                    throw StorageError("Время пересчёта позже времени предприятия");
+                for (const auto& op : order.operations)
+                {
+                    if (!equipment.count(op.equipment) || !employees.count(op.employee))
+                        throw StorageError("Неизвестный ресурс в операции");
+                    if (!products.empty() && !routes[order.product].count(op.operation))
+                        throw StorageError("Операция отсутствует в маршруте изделия");
+                }
             }
+            for (const auto& [id, material] : state.warehouse.materials())
+                for (const auto& reservation : material.reservations())
+                    if (!orders.count(reservation.first))
+                        throw StorageError("Резерв для неизвестного заказа");
+            for (const auto& stock : state.warehouse.products())
+                if (!products.count(stock.first))
+                    throw StorageError("Неизвестное изделие на складе");
+            for (const auto& product : state.products)
+                for (const auto& part : product.specification())
+                    if (!state.warehouse.materials().count(part.first))
+                        throw StorageError("Неизвестное сырьё в спецификации");
+        }
+
+        OrderSnapshot readOrder(const Json& item, int format)
+        {
+            OrderSnapshot order{};
+            order.id = number<OrderId>(item, "id");
+            order.product = number<ProductId>(item, "product");
+            order.quantity = number<Quantity>(item, "quantity");
+            order.priority = readEnum(item.at("priority"), {
+                Priority::Low, Priority::Normal, Priority::High, Priority::Urgent});
+            order.status = readEnum(item.at("status"), {
+                OrderStatus::New, OrderStatus::Planned, OrderStatus::InProduction,
+                OrderStatus::QualityCheck, OrderStatus::InStock, OrderStatus::Shipped,
+                OrderStatus::Cancelled});
+            order.earliestStart = number<SimTime>(item, "earliestStart");
+            if (!item.at("slot").is_null())
+                order.slot = readSlot(item.at("slot"));
+            if (format == 1)
+            {
+                if (order.status == OrderStatus::InProduction && order.slot)
+                    order.lastProgressTime = order.slot->start;
+                return order;
+            }
+
+            if (!item.at("deadline").is_null())
+                order.deadline = number<SimTime>(item, "deadline");
+            order.lastProgressTime = number<SimTime>(item, "lastProgressTime");
+            for (const auto& op : array(item, "operations"))
+                order.operations.push_back({order.id, number<OperationId>(op, "operation"),
+                    number<EquipmentId>(op, "equipment"), number<EmployeeId>(op, "employee"),
+                    readSlot(op.at("slot"))});
+            return order;
+        }
+
+        Json writeOrder(const OrderSnapshot& order)
+        {
+            Json operations = Json::array();
+            for (const auto& op : order.operations)
+                operations.push_back({{"operation", op.operation}, {"equipment", op.equipment},
+                    {"employee", op.employee}, {"slot", writeSlot(op.slot)}});
+            return {
+                {"id", order.id}, {"product", order.product}, {"quantity", order.quantity},
+                {"priority", enumName(order.priority)}, {"status", enumName(order.status)},
+                {"earliestStart", order.earliestStart},
+                {"slot", order.slot ? writeSlot(*order.slot) : Json(nullptr)},
+                {"deadline", order.deadline ? Json(*order.deadline) : Json(nullptr)},
+                {"lastProgressTime", order.lastProgressTime}, {"operations", std::move(operations)}
+            };
+        }
+
+        Warehouse readWarehouse(const Json& data)
+        {
+            Warehouse warehouse;
+            for (const auto& item : array(data, "materials"))
+            {
+                const auto id = number<MaterialId>(item, "id");
+                if (warehouse.materials().count(id))
+                    throw StorageError("Повторяется идентификатор сырья");
+                Material material(id, item.at("name").get<std::string>(), item.at("unit").get<std::string>(),
+                                  number<Quantity>(item, "total"));
+                for (const auto& reservation : array(item, "reservations"))
+                {
+                    const auto order = number<OrderId>(reservation, "order");
+                    if (material.reservedFor(order))
+                        throw StorageError("Повторяется резерв заказа");
+                    material.reserve(order, number<Quantity>(reservation, "quantity"));
+                }
+                warehouse.addMaterial(material);
+            }
+            for (const auto& entry : array(data, "stock"))
+            {
+                const auto id = number<ProductId>(entry, "product");
+                if (warehouse.products().count(id))
+                    throw StorageError("Повторяется остаток изделия");
+                warehouse.receiveProduct(id, number<Quantity>(entry, "quantity"));
+            }
+            return warehouse;
+        }
+
+        Json writeWarehouse(const Warehouse& warehouse)
+        {
+            Json materials = Json::array();
+            for (const auto& [id, material] : warehouse.materials())
+            {
+                Json reservations = Json::array();
+                for (const auto& [order, quantity] : material.reservations())
+                    reservations.push_back({{"order", order}, {"quantity", quantity}});
+                materials.push_back({{"id", id}, {"name", material.name()}, {"unit", material.unit()},
+                    {"total", material.total()}, {"reservations", std::move(reservations)}});
+            }
+            Json stock = Json::array();
+            for (const auto& [product, quantity] : warehouse.products())
+                if (quantity != 0)
+                    stock.push_back({{"product", product}, {"quantity", quantity}});
+            return {{"materials", std::move(materials)}, {"stock", std::move(stock)}};
+        }
+
+        Product readProduct(const Json& item)
+        {
+            Product product(number<ProductId>(item, "id"), item.at("name").get<std::string>());
+            for (const auto& part : array(item, "specification"))
+            {
+                const auto id = number<MaterialId>(part, "material");
+                if (product.specification().count(id))
+                    throw StorageError("Повторяется сырьё в спецификации");
+                product.addMaterial(id, number<Quantity>(part, "perUnit"));
+            }
+            for (const auto& op : array(item, "route"))
+                product.addOperation(Operation(number<OperationId>(op, "id"), op.at("name").get<std::string>(),
+                    number<SimTime>(op, "durationMin"), equipmentType(op.at("equipmentType")),
+                    qualification(op.at("qualification"))));
+            return product;
+        }
+
+        Json writeProduct(const Product& product)
+        {
+            Json spec = Json::array();
+            for (const auto& [id, amount] : product.specification())
+                spec.push_back({{"material", id}, {"perUnit", amount}});
+            Json route = Json::array();
+            for (const auto& op : product.route())
+                route.push_back({{"id", op.id()}, {"name", op.name()}, {"durationMin", op.durationMin()},
+                    {"equipmentType", enumName(op.requiredEquipmentType())},
+                    {"qualification", enumName(op.requiredQualification())}});
+            return {{"id", product.id()}, {"name", product.name()},
+                    {"specification", std::move(spec)}, {"route", std::move(route)}};
         }
 
         EnterpriseSnapshot decode(const Json& root)
         {
-            if (number<int>(root, "version") != version)
+            const auto format = number<int>(root, "version");
+            if (format != 1 && format != version)
                 throw StorageError("Неподдерживаемая версия файла");
             EnterpriseSnapshot state;
             state.currentTime = number<SimTime>(root, "currentTime");
-            for (const auto& item : root.at("orders").get_ref<const Json::array_t&>())
+            for (const auto& item : array(root, "orders"))
+                state.orders.push_back(readOrder(item, format));
+            if (format == 1)
+                return state;
+
+            state.warehouse = readWarehouse(root.at("warehouse"));
+            for (const auto& item : array(root, "products"))
+                state.products.push_back(readProduct(item));
+            for (const auto& item : array(root, "equipment"))
             {
-                OrderSnapshot order{};
-                order.id = number<OrderId>(item, "id");
-                order.product = number<ProductId>(item, "product");
-                order.quantity = number<Quantity>(item, "quantity");
-                order.priority = readEnum(item.at("priority"), {
-                    Priority::Low, Priority::Normal, Priority::High, Priority::Urgent});
-                order.status = readEnum(item.at("status"), {
-                    OrderStatus::New, OrderStatus::Planned, OrderStatus::InProduction,
-                    OrderStatus::QualityCheck, OrderStatus::InStock, OrderStatus::Shipped,
-                    OrderStatus::Cancelled});
-                order.earliestStart = number<SimTime>(item, "earliestStart");
-                const auto& slot = item.at("slot");
-                if (!slot.is_null())
-                    order.slot = SlotSnapshot{number<SimTime>(slot, "start"), number<SimTime>(slot, "finish")};
-                state.orders.push_back(order);
+                auto& machine = state.equipment.emplace_back(number<EquipmentId>(item, "id"),
+                                                              equipmentType(item.at("type")));
+                const auto status = readEnum(item.at("state"), {
+                    EquipmentState::Idle, EquipmentState::Busy, EquipmentState::Broken});
+                if (status == EquipmentState::Busy) machine.occupy();
+                if (status == EquipmentState::Broken) machine.breakDown();
             }
-            validate(state);
+            for (const auto& item : array(root, "employees"))
+            {
+                auto& employee = state.employees.emplace_back(number<EmployeeId>(item, "id"),
+                    item.at("fio").get<std::string>(), qualification(item.at("qualification")));
+                const auto status = readEnum(item.at("state"), {
+                    EmployeeState::Free, EmployeeState::Busy, EmployeeState::Absent});
+                if (status == EmployeeState::Busy) employee.occupy();
+                if (status == EmployeeState::Absent) employee.markAbsent();
+            }
             return state;
         }
 
         Json encode(const EnterpriseSnapshot& state)
         {
-            validate(state);
-            Json orders = Json::array();
+            Json root = {{"version", version}, {"currentTime", state.currentTime},
+                         {"warehouse", writeWarehouse(state.warehouse)}, {"orders", Json::array()},
+                         {"products", Json::array()}, {"equipment", Json::array()}, {"employees", Json::array()}};
             for (const auto& order : state.orders)
-            {
-                Json slot = nullptr;
-                if (order.slot)
-                    slot = {{"start", order.slot->start}, {"finish", order.slot->finish}};
-                orders.push_back({
-                    {"id", order.id}, {"product", order.product}, {"quantity", order.quantity},
-                    {"priority", toString(order.priority)}, {"status", toString(order.status)},
-                    {"earliestStart", order.earliestStart}, {"slot", slot}
-                });
-            }
-            return {{"version", version}, {"currentTime", state.currentTime}, {"orders", orders}};
+                root["orders"].push_back(writeOrder(order));
+            for (const auto& product : state.products)
+                root["products"].push_back(writeProduct(product));
+            for (const auto& machine : state.equipment)
+                root["equipment"].push_back({{"id", machine.id()}, {"type", enumName(machine.type())},
+                                             {"state", enumName(machine.state())}});
+            for (const auto& employee : state.employees)
+                root["employees"].push_back({{"id", employee.id()}, {"fio", employee.fio()},
+                    {"qualification", enumName(employee.qualification())}, {"state", enumName(employee.state())}});
+            return root;
         }
-
         // Отдельная папка рядом с файлом исключает перезапись чужого временного файла.
         void replaceFile(const fs::path& file, const std::string& contents)
         {
@@ -145,7 +346,16 @@ namespace pe
     {
         try
         {
+            validate(state);
             replaceFile(file_, encode(state).dump(2));
+        }
+        catch (const Json::exception& error)
+        {
+            throw StorageError(std::string("Ошибка JSON: ") + error.what());
+        }
+        catch (const EnterpriseError& error)
+        {
+            throw StorageError(error.what());
         }
         catch (const std::system_error& error)
         {
@@ -163,11 +373,17 @@ namespace pe
             if (!input)
                 throw StorageError("Не удалось открыть файл состояния");
             input.exceptions(std::ios::badbit);
-            return decode(Json::parse(input));
+            auto state = decode(Json::parse(input));
+            validate(state);
+            return state;
         }
         catch (const Json::exception& error)
         {
             throw StorageError(std::string("Ошибка JSON: ") + error.what());
+        }
+        catch (const EnterpriseError& error)
+        {
+            throw StorageError(error.what());
         }
         catch (const std::system_error& error)
         {

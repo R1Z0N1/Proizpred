@@ -20,6 +20,9 @@ Quantity reserved() const noexcept;
 Quantity available() const noexcept;
 Quantity reservedFor(OrderId order_id) const noexcept;
 
+// Ненулевые резервы по заказам.
+const auto& reservations() const noexcept { return reservations_by_order_; }
+
 void addStock(Quantity amount);
 void reserve(OrderId order_id, Quantity amount);
 void releaseReservation(OrderId order_id, Quantity amount);

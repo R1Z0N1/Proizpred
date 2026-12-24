@@ -1,24 +1,54 @@
 {
-  "version": 1,
+  "version": 2,
   "currentTime": 60,
-  "orders": [
+  "warehouse": {
+    "materials": [
+      {
+        "id": 10, "name": "Стальной пруток", "unit": "г", "total": 5000,
+        "reservations": [{"order": 2, "quantity": 1000}]
+      }
+    ],
+    "stock": [{"product": 101, "quantity": 4}]
+  },
+  "products": [
     {
-      "id": 1,
-      "product": 101,
-      "quantity": 25,
-      "priority": "High",
-      "status": "InProduction",
-      "earliestStart": 0,
-      "slot": { "start": 30, "finish": 90 }
+      "id": 101, "name": "Втулка",
+      "specification": [{"material": 10, "perUnit": 50}],
+      "route": [
+        {"id": 11, "name": "Точение", "durationMin": 2, "equipmentType": "Lathe", "qualification": "Worker"}
+      ]
     },
     {
-      "id": 2,
-      "product": 102,
-      "quantity": 10,
-      "priority": "Normal",
-      "status": "New",
-      "earliestStart": 120,
-      "slot": null
+      "id": 102, "name": "Ось",
+      "specification": [{"material": 10, "perUnit": 100}],
+      "route": [
+        {"id": 12, "name": "Обработка оси", "durationMin": 4, "equipmentType": "Lathe", "qualification": "Master"}
+      ]
+    }
+  ],
+  "equipment": [
+    {"id": 3, "type": "Lathe", "state": "Busy"},
+    {"id": 4, "type": "Mill", "state": "Broken"}
+  ],
+  "employees": [
+    {"id": 7, "fio": "Иван Соколов", "qualification": "Master", "state": "Busy"},
+    {"id": 8, "fio": "Анна Орлова", "qualification": "Worker", "state": "Absent"}
+  ],
+  "orders": [
+    {
+      "id": 1, "product": 101, "quantity": 25,
+      "priority": "High", "status": "InProduction",
+      "earliestStart": 0, "deadline": 100, "lastProgressTime": 30,
+      "slot": {"start": 30, "finish": 80},
+      "operations": [
+        {"operation": 11, "equipment": 3, "employee": 7, "slot": {"start": 30, "finish": 80}}
+      ]
+    },
+    {
+      "id": 2, "product": 102, "quantity": 10,
+      "priority": "Normal", "status": "New",
+      "earliestStart": 120, "deadline": null, "lastProgressTime": 0,
+      "slot": null, "operations": []
     }
   ]
 }
