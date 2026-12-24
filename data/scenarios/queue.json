@@ -1,0 +1,346 @@
+{
+  "currentTime": 0,
+  "employees": [
+    {
+      "fio": "Иван Соколов",
+      "id": 7,
+      "qualification": "Worker",
+      "state": "Free"
+    },
+    {
+      "fio": "Анна Орлова",
+      "id": 8,
+      "qualification": "Master",
+      "state": "Free"
+    },
+    {
+      "fio": "Мария Волкова",
+      "id": 9,
+      "qualification": "Worker",
+      "state": "Free"
+    },
+    {
+      "fio": "Алексей Орлов",
+      "id": 10,
+      "qualification": "Master",
+      "state": "Free"
+    },
+    {
+      "fio": "Олег Петров",
+      "id": 11,
+      "qualification": "Apprentice",
+      "state": "Free"
+    }
+  ],
+  "equipment": [
+    {
+      "id": 3,
+      "state": "Idle",
+      "type": "Lathe"
+    },
+    {
+      "id": 4,
+      "state": "Idle",
+      "type": "Mill"
+    },
+    {
+      "id": 5,
+      "state": "Idle",
+      "type": "Press"
+    },
+    {
+      "id": 6,
+      "state": "Idle",
+      "type": "Lathe"
+    }
+  ],
+  "orders": [
+    {
+      "deadline": 160,
+      "earliestStart": 0,
+      "id": 1,
+      "lastProgressTime": 0,
+      "operations": [],
+      "priority": "High",
+      "product": 101,
+      "quality": null,
+      "quantity": 50,
+      "slot": null,
+      "status": "New"
+    },
+    {
+      "deadline": 180,
+      "earliestStart": 0,
+      "id": 2,
+      "lastProgressTime": 0,
+      "operations": [],
+      "priority": "Normal",
+      "product": 102,
+      "quality": null,
+      "quantity": 10,
+      "slot": null,
+      "status": "New"
+    },
+    {
+      "deadline": null,
+      "earliestStart": 0,
+      "id": 3,
+      "lastProgressTime": 0,
+      "operations": [],
+      "priority": "Low",
+      "product": 103,
+      "quality": null,
+      "quantity": 40,
+      "slot": null,
+      "status": "New"
+    },
+    {
+      "deadline": 140,
+      "earliestStart": 0,
+      "id": 4,
+      "lastProgressTime": 0,
+      "operations": [],
+      "priority": "Normal",
+      "product": 104,
+      "quality": null,
+      "quantity": 12,
+      "slot": null,
+      "status": "New"
+    },
+    {
+      "deadline": 90,
+      "earliestStart": 0,
+      "id": 5,
+      "lastProgressTime": 0,
+      "operations": [],
+      "priority": "High",
+      "product": 105,
+      "quality": null,
+      "quantity": 8,
+      "slot": null,
+      "status": "New"
+    },
+    {
+      "deadline": 80,
+      "earliestStart": 0,
+      "id": 6,
+      "lastProgressTime": 0,
+      "operations": [],
+      "priority": "Urgent",
+      "product": 106,
+      "quality": null,
+      "quantity": 5,
+      "slot": null,
+      "status": "New"
+    }
+  ],
+  "products": [
+    {
+      "id": 101,
+      "name": "Втулка",
+      "route": [
+        {
+          "durationMin": 2,
+          "equipmentType": "Lathe",
+          "id": 11,
+          "name": "Точение",
+          "qualification": "Worker"
+        },
+        {
+          "durationMin": 1,
+          "equipmentType": "Mill",
+          "id": 12,
+          "name": "Фрезерование",
+          "qualification": "Master"
+        }
+      ],
+      "specification": [
+        {
+          "material": 10,
+          "perUnit": 100
+        },
+        {
+          "material": 20,
+          "perUnit": 2
+        }
+      ]
+    },
+    {
+      "id": 102,
+      "name": "Ось",
+      "route": [
+        {
+          "durationMin": 3,
+          "equipmentType": "Lathe",
+          "id": 21,
+          "name": "Точение",
+          "qualification": "Worker"
+        },
+        {
+          "durationMin": 2,
+          "equipmentType": "Mill",
+          "id": 22,
+          "name": "Фрезерование",
+          "qualification": "Master"
+        }
+      ],
+      "specification": [
+        {
+          "material": 10,
+          "perUnit": 200
+        },
+        {
+          "material": 20,
+          "perUnit": 3
+        }
+      ]
+    },
+    {
+      "id": 103,
+      "name": "Шайба",
+      "route": [
+        {
+          "durationMin": 1,
+          "equipmentType": "Press",
+          "id": 31,
+          "name": "Штамповка",
+          "qualification": "Apprentice"
+        }
+      ],
+      "specification": [
+        {
+          "material": 20,
+          "perUnit": 1
+        },
+        {
+          "material": 30,
+          "perUnit": 25
+        }
+      ]
+    },
+    {
+      "id": 104,
+      "name": "Гайка",
+      "route": [
+        {
+          "durationMin": 1,
+          "equipmentType": "Press",
+          "id": 41,
+          "name": "Формовка",
+          "qualification": "Worker"
+        },
+        {
+          "durationMin": 2,
+          "equipmentType": "Lathe",
+          "id": 42,
+          "name": "Нарезание резьбы",
+          "qualification": "Master"
+        }
+      ],
+      "specification": [
+        {
+          "material": 20,
+          "perUnit": 1
+        },
+        {
+          "material": 40,
+          "perUnit": 50
+        }
+      ]
+    },
+    {
+      "id": 105,
+      "name": "Кронштейн",
+      "route": [
+        {
+          "durationMin": 2,
+          "equipmentType": "Press",
+          "id": 51,
+          "name": "Гибка",
+          "qualification": "Worker"
+        },
+        {
+          "durationMin": 3,
+          "equipmentType": "Mill",
+          "id": 52,
+          "name": "Фрезерование",
+          "qualification": "Master"
+        }
+      ],
+      "specification": [
+        {
+          "material": 20,
+          "perUnit": 4
+        },
+        {
+          "material": 30,
+          "perUnit": 180
+        }
+      ]
+    },
+    {
+      "id": 106,
+      "name": "Шкив",
+      "route": [
+        {
+          "durationMin": 4,
+          "equipmentType": "Lathe",
+          "id": 61,
+          "name": "Точение",
+          "qualification": "Worker"
+        },
+        {
+          "durationMin": 3,
+          "equipmentType": "Mill",
+          "id": 62,
+          "name": "Фрезерование",
+          "qualification": "Master"
+        }
+      ],
+      "specification": [
+        {
+          "material": 10,
+          "perUnit": 350
+        },
+        {
+          "material": 20,
+          "perUnit": 5
+        }
+      ]
+    }
+  ],
+  "version": 3,
+  "warehouse": {
+    "materials": [
+      {
+        "id": 10,
+        "name": "Сталь",
+        "reservations": [],
+        "total": 50000,
+        "unit": "г"
+      },
+      {
+        "id": 20,
+        "name": "Смазка",
+        "reservations": [],
+        "total": 1500,
+        "unit": "мл"
+      },
+      {
+        "id": 30,
+        "name": "Алюминий",
+        "reservations": [],
+        "total": 18000,
+        "unit": "г"
+      },
+      {
+        "id": 40,
+        "name": "Латунь",
+        "reservations": [],
+        "total": 12000,
+        "unit": "г"
+      }
+    ],
+    "stock": []
+  }
+}

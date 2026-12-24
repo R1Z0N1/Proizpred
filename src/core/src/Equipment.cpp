@@ -16,14 +16,14 @@ EquipmentState Equipment::state() const noexcept { return state_; }
 void Equipment::occupy()
 {
     if (state_ != EquipmentState::Idle)
-        throw EquipmentUnavailableError("Equipment is not idle");
+        throw EquipmentUnavailableError("Станок уже занят или сломан");
     state_ = EquipmentState::Busy;
 }
 
 void Equipment::release()
 {
     if (state_ != EquipmentState::Busy)
-        throw EquipmentUnavailableError("Equipment is not busy");
+        throw EquipmentUnavailableError("У станка нет активного простоя");
     state_ = EquipmentState::Idle;
 }
 
@@ -37,7 +37,7 @@ void Equipment::breakDown()
 void Equipment::repair()
 {
     if (state_ != EquipmentState::Broken)
-        throw EquipmentUnavailableError("Equipment is not broken");
+        throw EquipmentUnavailableError("Станок исправен");
     state_ = EquipmentState::Idle;
 }
 

@@ -16,7 +16,7 @@ Operation::Operation(OperationId id,
       requiredQualification_(requiredQualification)
 {
     if (durationMin_ <= 0)
-        throw InvalidArgumentError("Operation duration must be positive");
+        throw InvalidArgumentError("Длительность операции должна быть положительной");
 }
 
 OperationId Operation::id() const noexcept { return id_; }

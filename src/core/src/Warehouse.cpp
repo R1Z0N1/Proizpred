@@ -1,17 +1,18 @@
 #include "core/Warehouse.h"
 #include "core/Exceptions.h"
+#include <limits>
 
 namespace pe {
 
 const Material& Warehouse::findMaterial(MaterialId material_id) const {
     auto it = materials_.find(material_id);
-    if (it == materials_.end()) throw NotFoundError("Material not found");
+    if (it == materials_.end()) throw NotFoundError("Материал не найден");
     return it->second;
 }
 
 Material& Warehouse::findMaterial(MaterialId material_id) {
     auto it = materials_.find(material_id);
-    if (it == materials_.end()) throw NotFoundError("Material not found");
+    if (it == materials_.end()) throw NotFoundError("Материал не найден");
     return it->second;
 }
 
@@ -40,7 +41,9 @@ void Warehouse::consumeReservedMaterial(MaterialId material_id, OrderId order_id
 }
 
 void Warehouse::receiveProduct(ProductId product_id, Quantity amount) {
-    if (amount <= 0) throw StorageError("Bad amount");
+    if (amount <= 0) throw StorageError("Количество должно быть положительным");
+    if (productStock(product_id) > std::numeric_limits<Quantity>::max() - amount)
+        throw StorageError("Переполнение запаса продукции");
     products_[product_id] += amount;
 }
 
@@ -50,10 +53,10 @@ Quantity Warehouse::productStock(ProductId product_id) const {
 }
 
 void Warehouse::shipProduct(ProductId product_id, Quantity amount) {
-    if (amount <= 0) throw StorageError("Bad amount");
+    if (amount <= 0) throw StorageError("Количество должно быть положительным");
     auto it = products_.find(product_id);
-    if (it == products_.end()) throw NotFoundError("Product not found");
-    if (it->second < amount) throw NotEnoughMaterialError("Not enough product");
+    if (it == products_.end()) throw NotFoundError("Изделие не найдено");
+    if (it->second < amount) throw NotEnoughMaterialError("Недостаточно готовой продукции");
     it->second -= amount;
 }
 

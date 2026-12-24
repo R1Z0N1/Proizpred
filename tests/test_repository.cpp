@@ -44,6 +44,89 @@ namespace
         }
     };
 
+    TEST_F(RepositoryTest, PreservesWaitingReasonsWithoutReplanningOnLoad)
+    {
+        Enterprise plant;
+        plant.load(JsonRepository(fs::path(SAMPLE_DATA_PATH).parent_path() / "acceptance.json"));
+        plant.planOrder(1);
+        JsonRepository repo(file);
+        plant.save(repo);
+        Enterprise restored;
+        restored.load(repo);
+        EXPECT_EQ(plant.statusReport(), restored.statusReport());
+        EXPECT_EQ(100, restored.snapshot().shortages.at(3).at(10));
+        EXPECT_TRUE(restored.events().empty());
+        restored.restockMaterial(10, 100);
+        restored.restockMaterial(20, 2);
+        EXPECT_TRUE(restored.snapshot().shortages.empty());
+        restored.advance(40);
+        restored.reportEquipmentFailure(3);
+        restored.save(repo);
+        plant.load(repo);
+        EXPECT_EQ(restored.statusReport(), plant.statusReport());
+        EXPECT_TRUE(plant.snapshot().blocked.at(1).noEquipment);
+        plant.advance(60);
+        plant.repairEquipment(3);
+        EXPECT_EQ(170, plant.snapshot().orders[0].slot.value().finish);
+    }
+
+    TEST_F(RepositoryTest, ExtraMachineResumesRemainingWorkAndSurvivesReload)
+    {
+        Enterprise plant;
+        plant.load(JsonRepository(fs::path(SAMPLE_DATA_PATH).parent_path() / "acceptance.json"));
+        plant.planOrder(1);
+        plant.advance(40);
+        plant.reportEquipmentFailure(3);
+        EnterpriseSetup extra;
+        extra.equipment.push_back(EquipmentType::Lathe);
+        plant.extend(extra);
+        auto state = plant.snapshot();
+        EXPECT_EQ(40, state.currentTime);
+        EXPECT_EQ(2000, state.warehouse.materials().at(10).total());
+        EXPECT_EQ(5u, state.orders[0].operations.at(1).equipment);
+        EXPECT_EQ(150, state.orders[0].slot.value().finish);
+        const auto before = plant.statusReport();
+        extra.products.push_back({"Ошибочное изделие", {{999, 1}}, {{"Шаг", 1,
+                                  EquipmentType::Lathe, Qualification::Worker}}});
+        EXPECT_THROW(plant.extend(extra), InvalidArgumentError);
+        EXPECT_EQ(before, plant.statusReport());
+        JsonRepository repo(file);
+        plant.save(repo);
+        Enterprise loaded;
+        loaded.load(repo);
+        EXPECT_EQ(before, loaded.statusReport());
+    }
+
+    TEST_F(RepositoryTest, DemoFilesRemainReadableAndRoundTrip)
+    {
+        const auto dirPath = fs::path(SAMPLE_DATA_PATH).parent_path() / "scenarios";
+        for (const auto* name : {"start", "queue", "plan", "shift", "quality", "failure", "acceptance"})
+        {
+            SCOPED_TRACE(name);
+            Enterprise original, restored;
+            original.load(JsonRepository(dirPath / (std::string(name) + ".json")));
+            original.save(JsonRepository(file));
+            restored.load(JsonRepository(file));
+            EXPECT_EQ(original.statusReport(), restored.statusReport());
+        }
+    }
+
+    TEST_F(RepositoryTest, InvalidWaitingDetailsDoNotReplaceLastSave)
+    {
+        Enterprise plant;
+        plant.load(JsonRepository(fs::path(SAMPLE_DATA_PATH).parent_path() / "acceptance.json"));
+        plant.planOrder(1);
+        JsonRepository repo(file);
+        plant.save(repo);
+        auto state = plant.snapshot();
+        state.shortages[3][10] = -1;
+        EXPECT_THROW(repo.save(state), StorageError);
+        state.shortages.clear();
+        state.blocked[3] = {999, true, false};
+        EXPECT_THROW(repo.save(state), StorageError);
+        EXPECT_EQ(100, repo.load().shortages.at(3).at(10));
+    }
+
     TEST_F(RepositoryTest, SampleRoundTripThroughInterface)
     {
         fs::copy_file(SAMPLE_DATA_PATH, file);

@@ -1,5 +1,6 @@
 #include "core/Product.h"
 #include "core/Exceptions.h"
+#include <limits>
 
 namespace pe
 {
@@ -15,19 +16,21 @@ const std::string& Product::name() const noexcept { return name_; }
 void Product::addMaterial(MaterialId materialId, Quantity perUnit)
 {
     if (perUnit < 0)
-        throw InvalidArgumentError("Material per unit must be non-negative");
+        throw InvalidArgumentError("Расход сырья не может быть отрицательным");
     spec_[materialId] = perUnit;
 }
 
 Quantity Product::materialRequired(MaterialId materialId, Quantity productQty) const
 {
     if (productQty < 0)
-        throw InvalidArgumentError("Product quantity must be non-negative");
+        throw InvalidArgumentError("Количество изделий не может быть отрицательным");
 
     auto it = spec_.find(materialId);
     if (it == spec_.end())
-        throw NotFoundError("Material not found in product specification");
+        throw NotFoundError("Материала нет в спецификации изделия");
 
+    if (productQty > 0 && it->second > std::numeric_limits<Quantity>::max() / productQty)
+        throw InvalidArgumentError("Слишком большая потребность в сырье");
     return it->second * productQty;
 }
 
