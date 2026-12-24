@@ -1,0 +1,149 @@
+{
+  "version": 2,
+  "currentTime": 0,
+  "warehouse": {
+    "materials": [
+      {
+        "id": 10,
+        "name": "Сталь",
+        "unit": "г",
+        "total": 7000,
+        "reservations": []
+      },
+      {
+        "id": 20,
+        "name": "Смазка",
+        "unit": "мл",
+        "total": 130,
+        "reservations": []
+      }
+    ],
+    "stock": []
+  },
+  "products": [
+    {
+      "id": 101,
+      "name": "Втулка",
+      "specification": [
+        {
+          "material": 10,
+          "perUnit": 100
+        },
+        {
+          "material": 20,
+          "perUnit": 2
+        }
+      ],
+      "route": [
+        {
+          "id": 11,
+          "name": "Точение",
+          "durationMin": 2,
+          "equipmentType": "Lathe",
+          "qualification": "Worker"
+        },
+        {
+          "id": 12,
+          "name": "Фрезерование",
+          "durationMin": 1,
+          "equipmentType": "Mill",
+          "qualification": "Master"
+        }
+      ]
+    },
+    {
+      "id": 102,
+      "name": "Ось",
+      "specification": [
+        {
+          "material": 10,
+          "perUnit": 200
+        },
+        {
+          "material": 20,
+          "perUnit": 3
+        }
+      ],
+      "route": [
+        {
+          "id": 21,
+          "name": "Точение",
+          "durationMin": 3,
+          "equipmentType": "Lathe",
+          "qualification": "Worker"
+        },
+        {
+          "id": 22,
+          "name": "Фрезерование",
+          "durationMin": 2,
+          "equipmentType": "Mill",
+          "qualification": "Master"
+        }
+      ]
+    }
+  ],
+  "equipment": [
+    {
+      "id": 3,
+      "type": "Lathe",
+      "state": "Idle"
+    },
+    {
+      "id": 4,
+      "type": "Mill",
+      "state": "Idle"
+    }
+  ],
+  "employees": [
+    {
+      "id": 7,
+      "fio": "Иван Соколов",
+      "qualification": "Worker",
+      "state": "Free"
+    },
+    {
+      "id": 8,
+      "fio": "Анна Орлова",
+      "qualification": "Master",
+      "state": "Free"
+    }
+  ],
+  "orders": [
+    {
+      "id": 1,
+      "product": 101,
+      "quantity": 50,
+      "priority": "High",
+      "status": "New",
+      "earliestStart": 0,
+      "deadline": 160,
+      "lastProgressTime": 0,
+      "slot": null,
+      "operations": []
+    },
+    {
+      "id": 2,
+      "product": 102,
+      "quantity": 10,
+      "priority": "Normal",
+      "status": "New",
+      "earliestStart": 0,
+      "deadline": 180,
+      "lastProgressTime": 0,
+      "slot": null,
+      "operations": []
+    },
+    {
+      "id": 3,
+      "product": 101,
+      "quantity": 1,
+      "priority": "Low",
+      "status": "New",
+      "earliestStart": 0,
+      "deadline": null,
+      "lastProgressTime": 0,
+      "slot": null,
+      "operations": []
+    }
+  ]
+}

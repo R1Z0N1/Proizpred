@@ -9,11 +9,51 @@
 
 namespace pe
 {
+    // Номера в каждом справочнике присваиваются по порядку, начиная с 1.
+    struct EnterpriseSetup
+    {
+        struct Stock { std::string name, unit; Quantity total; };
+        struct Worker { std::string name; Qualification qualification; };
+        struct Step
+        {
+            std::string name;
+            SimTime minutes;
+            EquipmentType equipment;
+            Qualification qualification;
+        };
+        struct Item
+        {
+            std::string name;
+            MaterialAmounts materials;
+            std::vector<Step> route;
+        };
+
+        std::vector<Stock> materials;
+        std::vector<EquipmentType> equipment;
+        std::vector<Worker> employees;
+        std::vector<Item> products;
+    };
+
     class Enterprise
     {
     public:
-        // Пустое предприятие на минуте 0. Справочники поступают через load().
+        // Пустое предприятие на минуте 0. Справочники поступают через create() или load().
         Enterprise() = default;
+
+        // Начать новый сеанс после проверки всех справочников и маршрутов.
+        void create(const EnterpriseSetup& setup);
+
+        // Добавить позиции с новыми номерами, сохранив заказы, время и остатки.
+        void extend(const EnterpriseSetup& additions);
+        // Справочники с характеристиками ресурсов, нормами и маршрутами.
+        std::string catalogReport() const;
+        // Выборка заказов по номеру или статусу.
+        std::string ordersReport(std::optional<OrderId> id = {},
+                                 std::optional<OrderStatus> status = {}) const;
+        // Текущая доступность сотрудников, станков и остатки на складе.
+        std::string resourcesReport() const;
+        // Итоги выпуска и отгрузки за всё время предприятия.
+        std::string statisticsReport() const;
 
         // Заменить состояние после успешной загрузки и начать новый журнал сеанса.
         void load(const IRepository& repository);
@@ -66,6 +106,7 @@ namespace pe
         std::string statusReport() const;
 
     private:
+        void appendCatalog(const EnterpriseSetup& additions);
         void replan();
         void recordStatus(const Order& order, OrderStatus previous);
         void runUntil(SimTime until);

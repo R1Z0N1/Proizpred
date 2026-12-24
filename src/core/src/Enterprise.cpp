@@ -1,4 +1,5 @@
 #include "core/Enterprise.h"
+#include "ReportLabels.h"
 #include "core/Exceptions.h"
 
 #include <algorithm>
@@ -93,12 +94,33 @@ namespace pe
         next.equipment_ = std::move(state.equipment);
         next.employees_ = std::move(state.employees);
         next.downtime_ = std::move(state.downtime);
+        next.shortages_ = std::move(state.shortages);
+        next.blocked_ = std::move(state.blocked);
+        // Старые снимки остановленной смены не хранят причину простоя.
+        // Восстанавливаем её на копии, не меняя интервалы, резервы или журнал.
+        if (next.blocked_.empty() && !next.products_.empty() &&
+            std::any_of(next.orders_.begin(), next.orders_.end(), [](const Order& order) {
+                return order.status() == OrderStatus::InProduction && !order.slot();
+            }))
+        {
+            auto orders = next.orders_;
+            auto stock = next.warehouse_;
+            auto preview = next.planner_.buildPlan(next.currentTime_, orders, next.products_, stock,
+                                                   next.equipment_, next.employees_, next.downtime_);
+            for (const auto& order : next.orders_)
+            {
+                const auto it = preview.blocked.find(order.id());
+                if (it != preview.blocked.end() && !order.slot() && !next.shortages_.count(order.id()))
+                    next.blocked_.insert(*it);
+            }
+        }
         *this = std::move(next);
     }
 
     EnterpriseSnapshot Enterprise::snapshot() const
     {
-        EnterpriseSnapshot state{currentTime_, {}, warehouse_, products_, equipment_, employees_, downtime_};
+        EnterpriseSnapshot state{currentTime_, {}, warehouse_, products_, equipment_, employees_, downtime_,
+                                 shortages_, blocked_};
         for (const auto& order : orders_)
             state.orders.push_back(order.snapshot());
         return state;
@@ -146,7 +168,7 @@ namespace pe
     {
         if (previous != order.status())
             log_.append({currentTime_, EventType::StatusChanged,
-                         std::string(toString(previous)) + " → " + std::string(toString(order.status())),
+                         std::string(reportLabel(previous)) + " → " + std::string(reportLabel(order.status())),
                          order.id()});
     }
 
@@ -196,7 +218,7 @@ namespace pe
         order.changePriority(priority);
         if (old == priority) return;
         next.log_.append({currentTime_, EventType::PriorityChanged,
-                          std::string(toString(old)) + " → " + std::string(toString(priority)), id});
+                          std::string(reportLabel(old)) + " → " + std::string(reportLabel(priority)), id});
         next.recordStatus(order, previous);
         next.replan();
         *this = std::move(next);

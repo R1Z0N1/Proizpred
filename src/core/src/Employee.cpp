@@ -18,14 +18,14 @@ EmployeeState Employee::state() const noexcept { return state_; }
 void Employee::occupy()
 {
     if (state_ != EmployeeState::Free)
-        throw EquipmentUnavailableError("Employee is not free");
+        throw EquipmentUnavailableError("Сотрудник недоступен");
     state_ = EmployeeState::Busy;
 }
 
 void Employee::release()
 {
     if (state_ != EmployeeState::Busy)
-        throw EquipmentUnavailableError("Employee is not busy");
+        throw EquipmentUnavailableError("Сотрудник не занят");
     state_ = EmployeeState::Free;
 }
 
@@ -39,7 +39,7 @@ void Employee::markAbsent()
 void Employee::markPresent()
 {
     if (state_ != EmployeeState::Absent)
-        throw EquipmentUnavailableError("Employee is not absent");
+        throw EquipmentUnavailableError("Сотрудник уже на месте");
     state_ = EmployeeState::Free;
 }
 

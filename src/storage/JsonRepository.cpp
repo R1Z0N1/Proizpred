@@ -117,6 +117,12 @@ namespace pe
                 if (!orders.insert(order.id).second)
                     throw StorageError("Повторяется номер заказа");
                 Order::fromSnapshot(order);
+                if (state.shortages.count(order.id) && order.status != OrderStatus::New)
+                    throw StorageError("Дефицит у запущенного или запланированного заказа");
+                if (const auto it = state.blocked.find(order.id); it != state.blocked.end())
+                    if ((order.status != OrderStatus::New && order.status != OrderStatus::InProduction) ||
+                        order.slot || !routes[order.product].count(it->second.operation))
+                        throw StorageError("Остановка не соответствует заказу");
                 // В старых снимках справочников нет.
                 if (!products.empty() && !products.count(order.product))
                     throw StorageError("Неизвестное изделие в заказе");
@@ -130,6 +136,17 @@ namespace pe
                         throw StorageError("Операция отсутствует в маршруте изделия");
                 }
             }
+            for (const auto& [id, amounts] : state.shortages)
+            {
+                if (!orders.count(id) || amounts.empty() || state.blocked.count(id))
+                    throw StorageError("Некорректный дефицит заказа");
+                for (const auto& [material, amount] : amounts)
+                    if (amount <= 0 || !state.warehouse.materials().count(material))
+                        throw StorageError("Некорректное количество недостающего сырья");
+            }
+            for (const auto& [id, reason] : state.blocked)
+                if (!orders.count(id) || (!reason.noEquipment && !reason.noEmployee))
+                    throw StorageError("Некорректная причина остановки");
             for (const auto& [id, material] : state.warehouse.materials())
                 for (const auto& reservation : material.reservations())
                     if (!orders.count(reservation.first))
@@ -294,7 +311,22 @@ namespace pe
             EnterpriseSnapshot state;
             state.currentTime = number<SimTime>(root, "currentTime");
             for (const auto& item : array(root, "orders"))
-                state.orders.push_back(readOrder(item, format));
+            {
+                const auto& order = state.orders.emplace_back(readOrder(item, format));
+                // Необязательные данные последнего расчёта. Старые снимки их не содержат.
+                if (item.contains("shortages"))
+                    for (const auto& missing : array(item, "shortages"))
+                        if (!state.shortages[order.id].emplace(number<MaterialId>(missing, "material"),
+                                                                number<Quantity>(missing, "amount")).second)
+                            throw StorageError("Повтор материала в дефиците заказа");
+                if (item.contains("blocked"))
+                {
+                    const auto& reason = item.at("blocked");
+                    state.blocked.emplace(order.id, ResourceShortage{
+                        number<OperationId>(reason, "operation"), reason.at("noEquipment").get<bool>(),
+                        reason.at("noEmployee").get<bool>()});
+                }
+            }
             if (format == 1)
                 return state;
 
@@ -332,7 +364,17 @@ namespace pe
                          {"warehouse", writeWarehouse(state.warehouse)}, {"orders", Json::array()},
                          {"products", Json::array()}, {"equipment", Json::array()}, {"employees", Json::array()}};
             for (const auto& order : state.orders)
-                root["orders"].push_back(writeOrder(order));
+            {
+                auto item = writeOrder(order);
+                if (auto it = state.shortages.find(order.id); it != state.shortages.end())
+                    for (const auto& [id, amount] : it->second)
+                        item["shortages"].push_back({{"material", id}, {"amount", amount}});
+                if (auto it = state.blocked.find(order.id); it != state.blocked.end())
+                    item["blocked"] = {{"operation", it->second.operation},
+                                       {"noEquipment", it->second.noEquipment},
+                                       {"noEmployee", it->second.noEmployee}};
+                root["orders"].push_back(std::move(item));
+            }
             for (const auto& product : state.products)
                 root["products"].push_back(writeProduct(product));
             for (const auto& machine : state.equipment)

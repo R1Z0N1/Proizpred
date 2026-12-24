@@ -6,7 +6,6 @@ TEST(Exceptions,NotFoundErrorIsCatchableAsEnterpriseError)
     try
     {
         throw pe::NotFoundError("Нет такого заказа");
-        FAIL() << "Исключение NotFoundError должно было быть брошено";
     }
 
     catch (const pe:: EnterpriseError& e)
@@ -20,7 +19,6 @@ TEST(Exceptions,NotEnoughMaterialErrorIsCatchableAsEnterpriseError)
     try
     {
         throw pe::NotEnoughMaterialError("Недостаточно материала");
-        FAIL() << "Исключение NotEnoughMaterialError должно было быть брошено";
     }
 
     catch (const pe:: EnterpriseError& e)
@@ -34,7 +32,6 @@ TEST(Exceptions,EquipmentUnavailableErrorIsCatchableAsEnterpriseError)
     try
     {
         throw pe::EquipmentUnavailableError("Оборудование недоступно");
-        FAIL() << "Исключение EquipmentUnavailableError должно было быть брошено";
     }
 
     catch (const pe:: EnterpriseError& e)
@@ -48,7 +45,6 @@ TEST(Exceptions,InvalidOrderStateErrorIsCatchableAsEnterpriseError)
     try
     {
         throw pe::InvalidOrderStateError("Неверный статус заказа");
-        FAIL() << "Исключение InvalidOrderStateError должно было быть брошено";
     }
 
     catch (const pe:: EnterpriseError& e)
@@ -62,7 +58,6 @@ TEST(Exceptions,StorageErrorIsCatchableAsEnterpriseError)
     try
     {
         throw pe::StorageError("Ошибка хранения");
-        FAIL() << "Исключение StorageError должно было быть брошено";
     }
 
     catch (const pe:: EnterpriseError& e)
@@ -76,7 +71,6 @@ TEST(Exceptions,InvalidArgumentErrorIsCatchableAsEnterpriseError)
     try
     {
         throw pe::InvalidArgumentError("Неверный аргумент");
-        FAIL() << "Исключение InvalidArgumentError должно было быть брошено";
     }
 
     catch (const pe:: EnterpriseError& e)

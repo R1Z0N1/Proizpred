@@ -87,7 +87,7 @@ namespace
     {
         plant.planOrder(1);
         plant.advance(40);
-        EXPECT_NE(std::string::npos, plant.statusReport().find("Busy до 100"));
+        EXPECT_NE(std::string::npos, plant.statusReport().find("Занят до 100"));
         plant.reportEquipmentFailure(3);
         plant.reportEquipmentFailure(3);
         auto state = plant.snapshot();
@@ -207,7 +207,10 @@ namespace
         EXPECT_EQ(80, state.orders.at(0).slot.value().finish);
         EXPECT_EQ(120, state.orders.at(1).slot.value().start);
         plant.advance(80);
-        EXPECT_NE(std::string::npos, plant.statusReport().find("Lathe  Idle"));
+        const auto report = plant.statusReport();
+        const auto machine = report.find("Токарный станок");
+        ASSERT_NE(std::string::npos, machine);
+        EXPECT_LT(report.find("Свободен", machine), report.find('\n', machine));
         plant.advance(160);
         EXPECT_EQ(OrderStatus::QualityCheck, plant.snapshot().orders.at(1).status);
     }
