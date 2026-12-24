@@ -17,6 +17,9 @@ public:
     ProductId id() const noexcept;
     const std::string& name() const noexcept;
 
+    // Нормы расхода на единицу изделия.
+    const auto& specification() const noexcept { return spec_; }
+
     void addMaterial(MaterialId materialId, Quantity perUnit);
 
     Quantity materialRequired(MaterialId materialId, Quantity productQty) const;

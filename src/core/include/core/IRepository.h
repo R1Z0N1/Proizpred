@@ -1,34 +1,25 @@
 #pragma once
 
-#include "core/Types.h"
+#include "core/Employee.h"
+#include "core/Equipment.h"
+#include "core/Order.h"
+#include "core/Product.h"
+#include "core/Warehouse.h"
 
-#include <optional>
 #include <vector>
 
 namespace pe
 {
-    // Данные для обмена с ядром. Время указано в минутах.
-    struct SlotSnapshot
-    {
-        SimTime start;
-        SimTime finish;
-    };
-
-    struct OrderSnapshot
-    {
-        OrderId id;
-        ProductId product;
-        Quantity quantity;
-        Priority priority;
-        OrderStatus status;
-        SimTime earliestStart = 0;
-        std::optional<SlotSnapshot> slot = std::nullopt;
-    };
+    using SlotSnapshot = ProductionSlot;
 
     struct EnterpriseSnapshot
     {
         SimTime currentTime = 0;
         std::vector<OrderSnapshot> orders;
+        Warehouse warehouse{};
+        std::vector<Product> products{};
+        std::vector<Equipment> equipment{};
+        std::vector<Employee> employees{};
     };
 
     class IRepository

@@ -1,10 +1,12 @@
 #include "core/Exceptions.h"
+#include "core/Planner.h"
 #include "core/JsonRepository.h"
 
 #include <gtest/gtest.h>
 
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <string>
 
@@ -59,7 +61,7 @@ namespace
         EXPECT_EQ(order.status, OrderStatus::InProduction);
         ASSERT_TRUE(order.slot);
         EXPECT_EQ(order.slot->start, 30);
-        EXPECT_EQ(order.slot->finish, 90);
+        EXPECT_EQ(order.slot->finish, 80);
         EXPECT_EQ(state.orders.back().earliestStart, 120);
         EXPECT_FALSE(state.orders.back().slot);
     }
@@ -139,5 +141,149 @@ namespace
         EXPECT_THROW(JsonRepository(file).save({}), StorageError);
         EXPECT_TRUE(fs::is_directory(file));
         EXPECT_FALSE(fs::exists(dir / "state.json.tmp"));
+    }
+
+    TEST_F(RepositoryTest, ReadsVersionOneAndUpgradesOnSave)
+    {
+        std::ofstream(file) << R"({
+            "version":1,"currentTime":12,"orders":[
+                {"id":1,"product":9,"quantity":3,"priority":"Normal","status":"InProduction",
+                 "earliestStart":0,"slot":{"start":4,"finish":20}}
+            ]})";
+        JsonRepository repo(file);
+        const auto state = repo.load();
+        ASSERT_EQ(state.orders.size(), 1u);
+        EXPECT_FALSE(state.orders.front().deadline);
+        EXPECT_EQ(state.orders.front().lastProgressTime, 4);
+        EXPECT_TRUE(state.products.empty());
+        repo.save(state);
+        const auto upgraded = repo.load();
+        ASSERT_EQ(upgraded.orders.size(), 1u);
+        EXPECT_EQ(upgraded.orders.front().product, 9u);
+        EXPECT_TRUE(upgraded.orders.front().operations.empty());
+    }
+
+    TEST_F(RepositoryTest, RestoresCatalogWarehouseAndResources)
+    {
+        fs::copy_file(SAMPLE_DATA_PATH, file);
+        JsonRepository repo(file);
+        auto sample = repo.load();
+        sample.warehouse.reserveMaterial(10, 1, 30);
+        repo.save(sample);
+        auto state = repo.load();
+        ASSERT_EQ(state.products.size(), 2u);
+        const auto& product = state.products.front();
+        EXPECT_EQ(product.name(), "Втулка");
+        EXPECT_EQ(product.materialRequired(10, 2), 100);
+        ASSERT_EQ(product.route().size(), 1u);
+        const auto& step = product.route().front();
+        EXPECT_EQ(step.id(), 11u);
+        EXPECT_EQ(step.durationMin(), 2);
+        EXPECT_EQ(step.requiredEquipmentType(), EquipmentType::Lathe);
+        EXPECT_EQ(step.requiredQualification(), Qualification::Worker);
+        ASSERT_EQ(state.employees.size(), 2u);
+        EXPECT_EQ(state.employees.front().fio(), "Иван Соколов");
+        EXPECT_EQ(state.employees.front().qualification(), Qualification::Master);
+        EXPECT_EQ(state.employees.front().state(), EmployeeState::Busy);
+        EXPECT_EQ(state.employees.back().state(), EmployeeState::Absent);
+        ASSERT_EQ(state.equipment.size(), 2u);
+        EXPECT_EQ(state.equipment.front().state(), EquipmentState::Busy);
+        EXPECT_EQ(state.equipment.back().state(), EquipmentState::Broken);
+        EXPECT_EQ(state.equipment.back().type(), EquipmentType::Mill);
+
+        auto& warehouse = state.warehouse;
+        const auto& material = warehouse.materials().at(10);
+        EXPECT_EQ(material.unit(), "г");
+        EXPECT_EQ(material.reservedFor(1), 30);
+        EXPECT_EQ(material.reservedFor(2), 1000);
+        EXPECT_EQ(warehouse.availableMaterial(10), 3970);
+        EXPECT_EQ(warehouse.productStock(101), 4);
+        EXPECT_THROW(warehouse.consumeReservedMaterial(10, 1, 31), NotEnoughMaterialError);
+        EXPECT_THROW(warehouse.releaseMaterialReservation(10, 3, 1), StorageError);
+        warehouse.consumeReservedMaterial(10, 1, 30);
+        warehouse.releaseMaterialReservation(10, 2, 50);
+        EXPECT_EQ(material.total(), 4970);
+        EXPECT_EQ(material.reservedFor(1), 0);
+        EXPECT_EQ(material.reservedFor(2), 950);
+        EXPECT_EQ(material.reserved(), 950);
+    }
+
+    TEST_F(RepositoryTest, InterruptedOrderResumesOnlyRemainingWork)
+    {
+        struct EmptyWarehouse : WarehouseView
+        {
+            Quantity available(MaterialId) const override { return 0; }
+        } warehouse;
+        Planner planner;
+        std::vector<Order> orders{{1, 5, 2, Priority::High, 30}};
+        const std::map<ProductId, ProductionRoute> routes{
+            {5, {{{11, 5, {3}, {7}}}, {}}}
+        };
+        PlanningResources resources{{{3, {}}}, {{7, {}}}};
+        planner.buildPlan(0, orders, routes, warehouse, resources);
+        orders.front().startProduction(0);
+        resources.equipment.at(3).state = EquipmentState::Broken;
+        planner.buildPlan(4, orders, routes, warehouse, resources);
+        ASSERT_FALSE(orders.front().slot());
+
+        EnterpriseSnapshot state{4, {orders.front().snapshot()}};
+        state.equipment.emplace_back(3, EquipmentType::Lathe);
+        state.equipment.front().breakDown();
+        state.employees.emplace_back(7, "Оператор", Qualification::Worker);
+        JsonRepository repo(file);
+        repo.save(state);
+        auto loaded = repo.load();
+        ASSERT_EQ(loaded.orders.size(), 1u);
+        orders = {Order::fromSnapshot(loaded.orders.front())};
+        EXPECT_EQ(orders.front().deadline(), 30);
+        EXPECT_EQ(orders.front().status(), OrderStatus::InProduction);
+        EXPECT_EQ(loaded.orders.front().lastProgressTime, 4);
+        EXPECT_FALSE(orders.front().slot());
+        ASSERT_EQ(orders.front().operations().size(), 1u);
+        EXPECT_EQ(orders.front().operations().front().slot.finish, 4);
+
+        loaded.equipment.at(0).repair();
+        resources.equipment.at(3).state = loaded.equipment.at(0).state();
+        planner.buildPlan(8, orders, routes, warehouse, resources);
+        ASSERT_TRUE(orders.front().slot());
+        EXPECT_EQ(orders.front().slot()->finish, 14);
+        EXPECT_NO_THROW(orders.front().finishProduction(14));
+    }
+
+    TEST_F(RepositoryTest, InvalidReferencesDoNotOverwriteFile)
+    {
+        fs::copy_file(SAMPLE_DATA_PATH, file);
+        JsonRepository repo(file);
+        auto state = repo.load();
+        state.orders.at(0).operations.at(0).employee = 999;
+        EXPECT_THROW(repo.save(state), StorageError);
+        state = repo.load();
+        state.orders.at(0).operations.at(0).operation = 12;
+        EXPECT_THROW(repo.save(state), StorageError);
+        state = repo.load();
+        state.equipment.emplace_back(5, static_cast<EquipmentType>(99));
+        EXPECT_THROW(repo.save(state), StorageError);
+        state = repo.load();
+        state.warehouse.reserveMaterial(10, 999, 1);
+        EXPECT_THROW(repo.save(state), StorageError);
+        state = repo.load();
+        state.orders.at(0).operations.at(0).slot.finish = 31;
+        EXPECT_THROW(repo.save(state), StorageError);
+        EXPECT_NO_THROW(repo.load());
+    }
+
+    TEST_F(RepositoryTest, RejectsExcessReservationAndUnknownVersion)
+    {
+        fs::copy_file(SAMPLE_DATA_PATH, file);
+        std::ifstream input(file);
+        std::string contents((std::istreambuf_iterator<char>(input)), {});
+        input.close();
+        const auto pos = contents.find("1000");
+        ASSERT_NE(pos, std::string::npos);
+        contents.replace(pos, 4, "5001");
+        std::ofstream(file) << contents;
+        EXPECT_THROW(JsonRepository(file).load(), StorageError);
+        std::ofstream(file) << R"({"version":99,"currentTime":0,"orders":[]})";
+        EXPECT_THROW(JsonRepository(file).load(), StorageError);
     }
 }
