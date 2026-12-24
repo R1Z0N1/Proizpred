@@ -13,33 +13,49 @@
 #include <istream>
 #include <optional>
 #include <ostream>
+#include <vector>
 
 namespace pe
 {
     namespace
     {
-        constexpr auto menu = R"(
-  ПРОИЗВОДСТВО     1 Отчёт и план      2 Создать заказ      3 Планировать
-                   4 Продвинуть время  5 Сменить приоритет  6 Перенести
-                   7 Отменить заказ    8 Контроль качества  9 Отгрузить
+        struct Section
+        {
+            const char* title;
+            int firstCommand;
+            std::vector<const char*> actions;
+        };
 
-  РЕСУРСЫ         10 Поломка          11 Ремонт           12 Простой станка
-                  13 Вернуть станок   14 Отсутствие       15 Вернуть сотрудника
-                  16 Пополнить сырьё
+        const std::array<Section, 5> sections{{
+            {"Производство", 1, {"Отчёт и план", "Создать заказ", "Планировать",
+                "Продвинуть время", "Сменить приоритет", "Перенести заказ",
+                "Отменить заказ", "Контроль качества", "Отгрузить"}},
+            {"Ресурсы", 10, {"Поломка", "Ремонт", "Простой станка", "Вернуть станок",
+                "Отсутствие сотрудника", "Вернуть сотрудника", "Пополнить сырьё"}},
+            {"Данные", 17, {"Журнал", "Открыть JSON", "Сохранить JSON", "Фильтр журнала",
+                "Новое предприятие"}},
+            {"Предприятие", 22, {"Справочники", "Новый материал", "Новый станок",
+                "Новый сотрудник", "Новое изделие"}},
+            {"Просмотр", 27, {"Найти заказ", "Фильтр заказов", "Склад и ресурсы", "Статистика"}}
+        }};
 
-  ДАННЫЕ          17 Журнал           18 Открыть JSON     19 Сохранить JSON
-                  20 Фильтр журнала   21 Новое предприятие
-
-  ПРЕДПРИЯТИЕ     22 Справочники      23 Новый материал    24 Новый станок
-                  25 Новый сотрудник  26 Новое изделие
-
-  ПРОСМОТР        27 Найти заказ      28 Фильтр заказов    29 Склад и ресурсы
-                  30 Статистика
-
-                  ? Меню              0 Выход
-
-  (Время вводится в минутах от начала симуляции. / отменяет ввод команды.)
-)";
+        void showMenu(std::ostream& out, const Section* section)
+        {
+            out << "\n  " << (section ? section->title : "Главное меню") << "\n"
+                << "  ------------------------------\n";
+            if (section)
+            {
+                for (std::size_t i = 0; i < section->actions.size(); ++i)
+                    out << "  " << i + 1 << ". " << section->actions[i] << '\n';
+                out << "\n  0. Назад в главное меню\n";
+            }
+            else
+            {
+                for (std::size_t i = 0; i < sections.size(); ++i)
+                    out << "  " << i + 1 << ". " << sections[i].title << '\n';
+                out << "\n  0. Выход\n";
+            }
+        }
 
         constexpr std::array<const char*, 10> eventNames{
             "Создание", "Статус", "Поломка", "Дефицит", "Брак",
@@ -279,7 +295,7 @@ namespace pe
             throw CancelInput{};
         protectChanges();
         enterprise_.create(draft);
-        out_ << "Предприятие создано. Команда 2 создаёт заказ, 19 сохраняет предприятие в JSON.\n"
+        out_ << "Предприятие создано. Создать заказ можно в разделе «Производство», сохранить — в разделе «Данные».\n"
              << enterprise_.statusReport() << '\n';
     }
 
@@ -338,7 +354,33 @@ namespace pe
             return;
         case 2:
         {
-            const auto product = number<ProductId>(line("Номер изделия"));
+            const auto& products = enterprise_.snapshot().products;
+            if (products.empty())
+                throw InvalidArgumentError("Каталог изделий пуст. В главном меню выберите 3 (Данные), "
+                                           "затем 2 (Открыть JSON) или 5 (Новое предприятие).");
+
+            out_ << "Доступные изделия:\n";
+            for (const auto& item : products)
+                out_ << "  №" << item.id() << "  " << item.name() << '\n';
+
+            ProductId product{};
+            for (;;)
+            {
+                const auto input = line("Номер изделия (/ отмена)");
+                try
+                {
+                    product = number<ProductId>(input);
+                }
+                catch (const InvalidArgumentError& error)
+                {
+                    out_ << error.what() << '\n';
+                    continue;
+                }
+                if (std::any_of(products.begin(), products.end(),
+                                [product](const auto& item) { return item.id() == product; }))
+                    break;
+                out_ << "Вид продукции №" << product << " не найден. Выберите номер из списка.\n";
+            }
             const auto quantity = number<Quantity>(line("Количество изделий"));
             const auto level = priority();
             const auto deadline = optionalNumber<SimTime>(line("Срок готовности (Enter без срока)"));
@@ -453,36 +495,66 @@ namespace pe
             try { load(initialFile); }
             catch (const EnterpriseError& error) { out_ << "Ошибка загрузки. " << error.what() << '\n'; }
         }
+        const Section* section = nullptr;
+        showMenu(out_, section);
         if (enterprise_.snapshot().products.empty())
-            out_ << "Команда 21 создаёт новое предприятие с нуля.\n"
-                 << (exampleFile_.empty() ? "Для загрузки файла выберите 18 и укажите путь к JSON.\n"
-                                         : "Для запуска примера выберите 18 и нажмите Enter в поле пути.\n");
-        out_ << menu;
+        {
+            out_ << "\n  Для начала откройте «Данные» → «Новое предприятие».\n";
+            if (!exampleFile_.empty())
+                out_ << "  Для запуска примера выберите «Данные» → «Открыть JSON» и нажмите Enter.\n";
+        }
         for (;;)
         {
             try
             {
                 out_ << "\nМинута " << enterprise_.currentTime() << (dirty_ ? "  * не сохранено" : "") << "  |  ";
-                const auto input = line("Команда (? меню, 0 выход)");
+                if (section) out_ << section->title << "  |  ";
+                const auto input = line(section ? "Команда (? меню, 0 назад)" : "Раздел (1–5, 0 выход)");
                 if (input == "?")
                 {
-                    out_ << menu;
+                    showMenu(out_, section);
                     continue;
                 }
-                const auto command = number<int>(input);
-                if (command == 0)
+                const auto choice = number<int>(input);
+                if (choice == 0)
                 {
-                    protectChanges();
-                    return;
+                    if (!section)
+                    {
+                        protectChanges();
+                        return;
+                    }
+                    section = nullptr;
+                    showMenu(out_, section);
+                    continue;
                 }
+                if (!section)
+                {
+                    if (choice < 1 || choice > static_cast<int>(sections.size()))
+                        throw InvalidArgumentError("Выберите раздел от 1 до 5");
+                    section = &sections[choice - 1];
+                    showMenu(out_, section);
+                    out_ << "  / отменяет ввод команды. Время указывается в минутах от начала симуляции.\n";
+                    continue;
+                }
+                if (choice < 1 || choice > static_cast<int>(section->actions.size()))
+                    throw InvalidArgumentError("Неизвестная команда. Введите ? для просмотра меню");
+                const int command = section->firstCommand + choice - 1;
                 execute(command);
                 if ((command >= 2 && command <= 16) || command == 21 ||
                     (command >= 23 && command <= 26))
                     dirty_ = true;
             }
             catch (const EndOfInput&) { return; }
-            catch (const CancelInput&) { out_ << "Команда отменена.\n"; }
-            catch (const EnterpriseError& error) { out_ << "Ошибка. " << error.what() << '\n'; }
+            catch (const CancelInput&)
+            {
+                out_ << "Команда отменена.\n";
+                showMenu(out_, section);
+            }
+            catch (const EnterpriseError& error)
+            {
+                out_ << "Ошибка. " << error.what() << '\n';
+                showMenu(out_, section);
+            }
             catch (const std::filesystem::filesystem_error& error)
             {
                 out_ << "Ошибка доступа к файлу. " << error.what() << '\n';
