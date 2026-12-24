@@ -8,9 +8,12 @@ if (MINGW)
     target_link_options(app PRIVATE -municode)
 endif()
 
-# Пример доступен рядом с приложением независимо от рабочей папки.
+# Копируем только поставляемые примеры. Сохранения пользователя остаются на месте.
 add_custom_command(TARGET app POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${PROJECT_SOURCE_DIR}/data/scenarios"
+            "$<TARGET_FILE_DIR:app>"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${PROJECT_SOURCE_DIR}/data/acceptance.json"
-            "$<TARGET_FILE_DIR:app>/acceptance.json"
+            "${PROJECT_SOURCE_DIR}/docs/guide.html"
+            "$<TARGET_FILE_DIR:app>/guide.html"
     VERBATIM)

@@ -31,8 +31,10 @@ namespace
     };
 
     // Один материал, станок, сотрудник, изделие и одна операция.
-    const std::string setup = "3\n5\n\nСталь\nг\n1000\n\n1\n\nАнна Петрова\n2\n"
+    const std::string setupFields = "\nСталь\nг\n1000\n\n1\n\nАнна Петрова\n2\n"
                               "\nВтулка\n100\n\nТочение\n2\n1\n2\n";
+
+    const auto setup = "3\n5\n" + setupFields;
 
     TEST_F(ConsoleUiTest, HomeShowsOnlyFiveSectionsAndExit)
     {
@@ -40,7 +42,7 @@ namespace
         EXPECT_NE(home.find("1. Производство\n  2. Ресурсы\n  3. Данные\n  4. Предприятие\n  5. Просмотр\n"), std::string::npos);
         EXPECT_EQ(home.find("6. "), std::string::npos);
         EXPECT_EQ(home.find("Контроль качества"), std::string::npos);
-        EXPECT_EQ(home.find("Сохранить JSON"), std::string::npos);
+        EXPECT_EQ(home.find("Сохранить смену"), std::string::npos);
     }
 
     TEST_F(ConsoleUiTest, NavigationStaysInsideSelectedSection)
@@ -77,21 +79,51 @@ namespace
         EXPECT_EQ(plant.snapshot().orders.size(), 3u);
     }
 
-    TEST_F(ConsoleUiTest, EmptyCatalogExplainsSetupAndRedisplaysProduction)
+    TEST_F(ConsoleUiTest, StartupRequiresDataAndOffersHelpBeforeCommands)
     {
         plant = Enterprise{};
-        const auto text = run("1\n2\n0\n0\n");
-        const auto error = text.find("Каталог изделий пуст");
-        ASSERT_NE(error, std::string::npos);
-        EXPECT_NE(text.find("1. Отчёт и план", error), std::string::npos);
-        EXPECT_EQ(text.find("Номер изделия"), std::string::npos);
-        EXPECT_EQ(text.find("не сохранено"), std::string::npos);
+        const auto text = run("?\n9\n1\n3\n/\n0\n");
+        EXPECT_NE(text.find("НАЧАЛО РАБОТЫ"), std::string::npos);
+        EXPECT_NE(text.find("ПАМЯТКА ДИСПЕТЧЕРА"), std::string::npos);
+        EXPECT_NE(text.find("Нет учебного файла"), std::string::npos);
+        EXPECT_NE(text.find("Ввод отменён"), std::string::npos);
+        EXPECT_EQ(text.find("Главное меню"), std::string::npos);
+        EXPECT_TRUE(plant.snapshot().products.empty());
+    }
+
+    TEST_F(ConsoleUiTest, SavesByNameAndPicksByNumberWithoutTypingPaths)
+    {
+        fs::path dir;
+        for (int i = 0; i < 1000; ++i)
+        {
+            const auto path = fs::temp_directory_path() / ("pe_menu_start_" + std::to_string(i));
+            if (fs::create_directory(path)) { dir = path; break; }
+        }
+        ASSERT_FALSE(dir.empty());
+        const auto example = dir / "start.json";
+        fs::copy_file(data, example);
+        Enterprise empty;
+        std::istringstream input("1\n1\n3\n1\n4\n40\n0\n3\n3\nstart\n3\nУтро\n0\n0\n");
+        std::ostringstream output;
+        ConsoleUi(empty, input, output).run({}, example.u8string());
+        EXPECT_NE(output.str().find("Это учебный пример"), std::string::npos);
+        EXPECT_EQ(JsonRepository(example).load().currentTime, 0);
+        const auto saved = dir / fs::u8path("Утро.json");
+        EXPECT_TRUE(fs::exists(saved));
+        Enterprise reopened;
+        std::istringstream choose("2\n99\n2\n1\n0\n");
+        ConsoleUi(reopened, choose, output).run({}, example.u8string());
+        EXPECT_NE(output.str().find("Такого номера"), std::string::npos);
+        EXPECT_EQ(reopened.currentTime(), 40);
+        fs::remove(saved);
+        fs::remove(example);
+        fs::remove(dir);
     }
 
     TEST_F(ConsoleUiTest, CreateEnterpriseWithoutFileAndShipFirstBatch)
     {
         plant = Enterprise{};
-        const auto text = run(setup + "1\n0\n1\n2\n1\n5\n2\n\n3\n1\n4\n10\n8\n1\n0\n9\n1\n0\n");
+        const auto text = run("3\n" + setupFields + "1\n1\n2\n1\n5\n2\n\n3\n1\n4\n10\n8\n1\n0\n9\n1\n0\n");
         EXPECT_NE(std::string::npos, text.find("Предприятие создано"));
         EXPECT_EQ(std::string::npos, text.find("Ошибка"));
         const auto state = plant.snapshot();
@@ -188,11 +220,11 @@ namespace
     TEST_F(ConsoleUiTest, GuardNewEnterpriseBeforeLoadResetAndExit)
     {
         plant = Enterprise{};
-        const auto text = run(setup + "1\n2\n" + data.u8string() + "\n0\n0\n" +
+        const auto text = run("3\n" + setupFields + "1\n3\n2\n" + data.u8string() + "\n0\n0\n" +
                               setup + "1\n0\n0\n0\n0\n1\n0\n1\n");
         EXPECT_NE(std::string::npos, text.find("Есть несохранённые изменения"));
         EXPECT_NE(std::string::npos, text.find("Команда отменена"));
-        EXPECT_NE(std::string::npos, text.find("Анна Петрова"));
+        EXPECT_EQ(plant.snapshot().employees.at(0).fio(), "Анна Петрова");
         EXPECT_TRUE(plant.snapshot().orders.empty());
         EXPECT_EQ(1u, plant.snapshot().products.size());
     }
@@ -217,13 +249,13 @@ namespace
         EXPECT_EQ(9u, state.orders.at(0).operations.at(1).employee);
     }
 
-    TEST_F(ConsoleUiTest, EmptyPathOpensBundledExampleOnlyWhenRequested)
+    TEST_F(ConsoleUiTest, TrainingStartsWithOneSelection)
     {
         Enterprise empty;
-        std::istringstream input("3\n2\n\n0\n1\n3\n1\n0\n");
+        std::istringstream input("1\n1\n3\n1\n0\n");
         std::ostringstream output;
         ConsoleUi(empty, input, output).run({}, data.u8string());
-        EXPECT_NE(std::string::npos, output.str().find("Для запуска примера"));
+        EXPECT_NE(std::string::npos, output.str().find("Начать учебную смену"));
         EXPECT_EQ(OrderStatus::Planned, empty.snapshot().orders.at(0).status);
     }
 
@@ -324,7 +356,7 @@ namespace
     TEST_F(ConsoleUiTest, MissingStartupFileCanBeCorrectedWithoutRestart)
     {
         plant = Enterprise{};
-        const auto text = run("3\n2\n" + data.u8string() + "\n0\n1\n3\n1\n0\n", "missing-dir/no-such.json");
+        const auto text = run("2\n" + data.u8string() + "\n1\n3\n1\n0\n", "missing-dir/no-such.json");
         EXPECT_NE(std::string::npos, text.find("Ошибка загрузки"));
         EXPECT_NE(std::string::npos, text.find("Загружено"));
         EXPECT_EQ(OrderStatus::Planned, plant.snapshot().orders.at(0).status);
