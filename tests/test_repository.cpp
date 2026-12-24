@@ -1,3 +1,4 @@
+#include "core/Enterprise.h"
 #include "core/Exceptions.h"
 #include "core/Planner.h"
 #include "core/JsonRepository.h"
@@ -250,6 +251,41 @@ namespace
         EXPECT_NO_THROW(orders.front().finishProduction(14));
     }
 
+    TEST_F(RepositoryTest, RepairAfterReloadResumesWorkAndRestoresPendingReservation)
+    {
+        const auto data = fs::path(SAMPLE_DATA_PATH).parent_path();
+        auto state = JsonRepository(data / "acceptance.json").load();
+        std::vector<Order> orders;
+        for (const auto& snapshot : state.orders)
+            orders.push_back(Order::fromSnapshot(snapshot));
+
+        Planner planner;
+        planner.buildPlan(0, orders, state.products, state.warehouse, state.equipment, state.employees);
+        planner.startProduction(0, orders.at(0), state.products.at(0), state.warehouse);
+        state.equipment.at(0).breakDown();
+        state.currentTime = 40;
+        planner.buildPlan(40, orders, state.products, state.warehouse, state.equipment, state.employees);
+        ASSERT_FALSE(orders[0].slot());
+        EXPECT_EQ(state.warehouse.materials().at(10).reservedFor(2), 0);
+        state.orders.clear();
+        for (const auto& order : orders)
+            state.orders.push_back(order.snapshot());
+
+        JsonRepository repo(file);
+        repo.save(state);
+        auto loaded = repo.load();
+        std::vector<Order> restored;
+        for (const auto& snapshot : loaded.orders)
+            restored.push_back(Order::fromSnapshot(snapshot));
+        loaded.equipment.at(0).repair();
+        planner.buildPlan(60, restored, loaded.products, loaded.warehouse,
+                          loaded.equipment, loaded.employees);
+        ASSERT_TRUE(restored.at(0).slot());
+        EXPECT_EQ(restored[0].slot()->finish, 170);
+        EXPECT_EQ(loaded.warehouse.materials().at(10).total(), 2000);
+        EXPECT_EQ(loaded.warehouse.materials().at(10).reservedFor(2), 2000);
+    }
+
     TEST_F(RepositoryTest, InvalidReferencesDoNotOverwriteFile)
     {
         fs::copy_file(SAMPLE_DATA_PATH, file);
@@ -360,5 +396,72 @@ namespace
         contents.replace(pos, 13, "\"accepted\": 2");
         std::ofstream(file) << contents;
         EXPECT_THROW(repo.load(), StorageError);
+    }
+
+    TEST_F(RepositoryTest, EnterpriseResumesWithBothTimersAndDoesNotIssueTwice)
+    {
+        Enterprise original;
+        original.load(JsonRepository(fs::path(SAMPLE_DATA_PATH).parent_path() / "acceptance.json"));
+        original.planOrder(1);
+        original.advance(40);
+        original.pauseEquipment(3, 60);
+        original.reportEmployeeAbsence(8, 130);
+        JsonRepository repo(file);
+        original.save(repo);
+        Enterprise restored;
+        restored.load(repo);
+        EXPECT_TRUE(restored.events().empty());
+        EXPECT_EQ(40, restored.currentTime());
+        EXPECT_EQ(60, restored.snapshot().downtime.equipmentUntil.at(3));
+        EXPECT_EQ(130, restored.snapshot().downtime.employeesUntil.at(8));
+        for (auto* plant : {&original, &restored})
+        {
+            plant->advance(50);
+            plant->planOrder(2);
+            plant->advance(200);
+            plant->checkQuality(1, 1);
+        }
+        EXPECT_EQ(original.statusReport(), restored.statusReport());
+        EXPECT_TRUE(restored.snapshot().downtime.equipmentUntil.empty());
+        EXPECT_TRUE(restored.snapshot().downtime.employeesUntil.empty());
+        restored.save(repo);
+        restored.load(repo);
+        restored.shipOrder(1);
+        EXPECT_EQ(0, restored.snapshot().warehouse.productStock(101));
+        EXPECT_THROW(restored.shipOrder(1), InvalidOrderStateError);
+    }
+
+    TEST_F(RepositoryTest, BadTimerCannotReplaceValidSave)
+    {
+        JsonRepository repo(file);
+        auto state = JsonRepository(fs::path(SAMPLE_DATA_PATH).parent_path() / "acceptance.json").load();
+        repo.save(state);
+        state.downtime.employeesUntil[8] = 50;
+        EXPECT_THROW(repo.save(state), StorageError);
+        state.downtime.employeesUntil.clear();
+        state.downtime.equipmentUntil[99] = 50;
+        EXPECT_THROW(repo.save(state), StorageError);
+        state.downtime.equipmentUntil.clear();
+        state.equipment[0].occupy();
+        state.downtime.equipmentUntil[3] = 0;
+        EXPECT_THROW(repo.save(state), StorageError);
+        EXPECT_EQ(EquipmentState::Idle, repo.load().equipment.front().state());
+    }
+
+    TEST_F(RepositoryTest, FailedSecondLaunchRollsBackFirstLaunchAndJournal)
+    {
+        JsonRepository repo(file);
+        Enterprise plant;
+        plant.load(JsonRepository(fs::path(SAMPLE_DATA_PATH).parent_path() / "acceptance.json"));
+        plant.planOrder(1);
+        auto state = plant.snapshot();
+        state.warehouse.releaseMaterialReservation(20, 2, 1);
+        repo.save(state);
+        plant.load(repo);
+        const auto before = plant.statusReport();
+        EXPECT_THROW(plant.advance(170), NotEnoughMaterialError);
+        EXPECT_TRUE(plant.events().empty());
+        EXPECT_EQ(0, plant.currentTime());
+        EXPECT_EQ(before, plant.statusReport());
     }
 }

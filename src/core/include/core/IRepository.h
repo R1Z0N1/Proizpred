@@ -4,6 +4,7 @@
 #include "core/Equipment.h"
 #include "core/Order.h"
 #include "core/Product.h"
+#include "core/ResourceDowntime.h"
 #include "core/Warehouse.h"
 
 #include <vector>
@@ -20,6 +21,7 @@ namespace pe
         std::vector<Product> products{};
         std::vector<Equipment> equipment{};
         std::vector<Employee> employees{};
+        ResourceDowntime downtime{};
     };
 
     class IRepository
