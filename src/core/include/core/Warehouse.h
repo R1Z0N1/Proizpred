@@ -9,6 +9,8 @@ namespace pe {
 
 class Warehouse {
 public:
+// Повтор номера отклоняется без изменения запаса и резервов.
+// Для пополнения существующей позиции используйте addMaterialStock.
 void addMaterial(const Material& material);
 void addMaterialStock(MaterialId material_id, Quantity amount);
 Quantity availableMaterial(MaterialId material_id) const;

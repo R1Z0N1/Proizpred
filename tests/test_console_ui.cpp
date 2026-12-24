@@ -286,6 +286,16 @@ namespace
         EXPECT_EQ(0, state.warehouse.productStock(101));
     }
 
+    TEST_F(ConsoleUiTest, ExcessMaterialDemandDoesNotBreakNextCommand)
+    {
+        const auto text = run("1\n2\n101\n100000000000000000\n2\n\n2\n101\n2\n4\n\n3\n4\n0\n0\n1\n");
+        EXPECT_NE(text.find("Слишком большая потребность в сырье"), std::string::npos);
+        const auto state = plant.snapshot();
+        ASSERT_EQ(4u, state.orders.size());
+        EXPECT_EQ(2, state.orders.back().quantity);
+        EXPECT_EQ(OrderStatus::Planned, state.orders.back().status);
+    }
+
     TEST_F(ConsoleUiTest, ImpossibleDeadlineCanBeCorrectedWithoutReenteringOrder)
     {
         const auto text = run("1\n2\n101\n100\n3\n100\n300\n0\n0\n1\n");

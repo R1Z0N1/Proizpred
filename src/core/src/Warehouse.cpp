@@ -17,7 +17,8 @@ Material& Warehouse::findMaterial(MaterialId material_id) {
 }
 
 void Warehouse::addMaterial(const Material& material) {
-    materials_.insert_or_assign(material.id(), material);
+    if (!materials_.try_emplace(material.id(), material).second)
+        throw StorageError("Материал с таким номером уже существует");
 }
 
 void Warehouse::addMaterialStock(MaterialId material_id, Quantity amount) {

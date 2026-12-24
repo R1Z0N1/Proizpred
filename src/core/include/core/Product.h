@@ -24,6 +24,9 @@ public:
 
     Quantity materialRequired(MaterialId materialId, Quantity productQty) const;
 
+    // Полный комплект сырья для партии с проверкой диапазона количеств.
+    std::map<MaterialId, Quantity> batchMaterials(Quantity quantity) const;
+
     // Самая ранняя готовность всей партии без очереди и простоев.
     SimTime earliestFinish(Quantity quantity, SimTime start) const;
 

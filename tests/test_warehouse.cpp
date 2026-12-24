@@ -4,6 +4,17 @@
 #include <gtest/gtest.h>
 #include <limits>
 
+TEST(Warehouse, DuplicateMaterialCannotReplaceReservedStock)
+{
+    pe::Warehouse wh;
+    wh.addMaterial(pe::Material(10, "Сталь", "г", 100));
+    wh.reserveMaterial(10, 1, 50);
+    EXPECT_THROW(wh.addMaterial(pe::Material(10, "Медь", "кг", 1)), pe::StorageError);
+    EXPECT_EQ(50, wh.availableMaterial(10));
+    EXPECT_EQ(50, wh.materials().at(10).reservedFor(1));
+    EXPECT_EQ("Сталь", wh.materials().at(10).name());
+}
+
 TEST(Warehouse, OverflowNeverChangesStockOrReservations)
 {
     const auto max = std::numeric_limits<pe::Quantity>::max();

@@ -28,6 +28,34 @@ namespace
         }
     };
 
+    TEST_F(EnterpriseFlow, ValidLargeBatchWaitsForStockAndCanBeCancelled)
+    {
+        const auto id = plant.createOrder(101, std::numeric_limits<Quantity>::max() / 100,
+                                          Priority::Urgent);
+        plant.planOrder(id);
+        const auto state = plant.snapshot();
+        EXPECT_EQ(OrderStatus::New, state.orders.back().status);
+        EXPECT_TRUE(state.shortages.count(id));
+        plant.cancelOrder(id);
+        EXPECT_EQ(OrderStatus::Cancelled, plant.snapshot().orders.back().status);
+    }
+
+    TEST_F(EnterpriseFlow, OversizedOrdersCannotBlockPlanningOrCancellation)
+    {
+        const auto limit = std::numeric_limits<Quantity>::max();
+        // Время помещается в SimTime, а расход стали (100 г/шт.) уже нет.
+        for (int i = 0; i < 2; ++i)
+            EXPECT_THROW(plant.createOrder(101, limit / 100 + 1, Priority::High), InvalidArgumentError);
+        EXPECT_THROW(plant.createOrder(101, limit, Priority::Normal), InvalidArgumentError);
+        EXPECT_TRUE(plant.events().empty());
+        const auto id = plant.createOrder(101, 2, Priority::Urgent);
+        ASSERT_EQ(4u, id);
+        plant.planOrder(id);
+        plant.cancelOrder(id);
+        EXPECT_EQ(OrderStatus::Cancelled, plant.snapshot().orders.back().status);
+        EXPECT_EQ(OrderStatus::Planned, plant.snapshot().orders.front().status);
+    }
+
     TEST_F(EnterpriseFlow, CreatePlanInspectAndShipNewOrder)
     {
         const auto id = plant.createOrder(101, 2, Priority::Urgent, 6);

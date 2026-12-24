@@ -531,15 +531,79 @@ namespace
         EXPECT_EQ(EquipmentState::Idle, repo.load().equipment.front().state());
     }
 
-    TEST_F(RepositoryTest, FailedSecondLaunchRollsBackFirstLaunchAndJournal)
+    TEST_F(RepositoryTest, InvalidPlanFilesCannotReplaceCurrentShift)
     {
-        JsonRepository repo(file);
+        const auto folder = fs::path(SAMPLE_DATA_PATH).parent_path() / "scenarios";
+        Enterprise plant;
+        plant.load(JsonRepository(folder / "start.json"));
+        plant.createOrder(101, 2, Priority::High);
+        const auto before = plant.statusReport();
+        std::ifstream input(folder / "plan.json");
+        const std::string plan((std::istreambuf_iterator<char>(input)), {});
+        auto reject = [&](const std::string& field, const std::string& replacement) {
+            SCOPED_TRACE(field);
+            auto text = plan;
+            const auto pos = text.find(field);
+            ASSERT_NE(std::string::npos, pos);
+            text.replace(pos, field.size(), replacement);
+            std::ofstream(file) << text;
+            EXPECT_THROW(plant.load(JsonRepository(file)), StorageError);
+            EXPECT_EQ(before, plant.statusReport());
+            EXPECT_EQ(1u, plant.events().size());
+        };
+        // Заказ №6 уже занимает станок 3 и сотрудника 7 с 0 до 20.
+        reject("\"equipment\": 6", "\"equipment\": 3");
+        reject("\"employee\": 9", "\"employee\": 7");
+        reject("\"quantity\": 5000", "\"quantity\": 4999");
+        reject("\"quantity\": 5000", "\"quantity\": 5001");
+    }
+
+    TEST_F(RepositoryTest, InvalidBatchCannotEnterQueueFromFile)
+    {
+        std::ifstream input(fs::path(SAMPLE_DATA_PATH).parent_path() / "acceptance.json");
+        std::string text((std::istreambuf_iterator<char>(input)), {});
+        const std::string field = "\"quantity\": 50";
+        const auto pos = text.find(field);
+        ASSERT_NE(std::string::npos, pos);
+        text.replace(pos, field.size(), "\"quantity\": 100000000000000000");
+        std::ofstream(file) << text;
+        EXPECT_THROW(JsonRepository(file).load(), StorageError);
+    }
+
+    TEST_F(RepositoryTest, OnlyValidPlansCanReplaceSave)
+    {
         Enterprise plant;
         plant.load(JsonRepository(fs::path(SAMPLE_DATA_PATH).parent_path() / "acceptance.json"));
         plant.planOrder(1);
-        auto state = plant.snapshot();
-        state.warehouse.releaseMaterialReservation(20, 2, 1);
+        JsonRepository repo(file);
+        plant.save(repo);
+        auto state = repo.load();
+        // Смежные интервалы на станке допустимы даже в обратном порядке.
+        std::swap(state.orders[0], state.orders[1]);
         repo.save(state);
+        state.warehouse.releaseMaterialReservation(20, 2, 1);
+        EXPECT_THROW(repo.save(state), StorageError);
+        state = repo.load();
+        state.warehouse.addMaterial(Material(99, "Лишний", "г", 1));
+        state.warehouse.reserveMaterial(99, 2, 1);
+        EXPECT_THROW(repo.save(state), StorageError);
+        EXPECT_EQ(30, repo.load().warehouse.materials().at(20).reservedFor(2));
+    }
+
+    TEST_F(RepositoryTest, FailedSecondLaunchRollsBackFirstLaunchAndJournal)
+    {
+        // Проверяем откат самого advance независимо от входной проверки JSON.
+        struct DamagedStorage : IRepository
+        {
+            mutable EnterpriseSnapshot state;
+            EnterpriseSnapshot load() const override { return state; }
+            void save(const EnterpriseSnapshot& value) const override { state = value; }
+        } repo;
+        Enterprise plant;
+        plant.load(JsonRepository(fs::path(SAMPLE_DATA_PATH).parent_path() / "acceptance.json"));
+        plant.planOrder(1);
+        plant.save(repo);
+        repo.state.warehouse.releaseMaterialReservation(20, 2, 1);
         plant.load(repo);
         const auto before = plant.statusReport();
         const auto count = plant.events().size();
